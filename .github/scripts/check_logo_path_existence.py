@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Vérifie que chaque logo référencé existe dans le dépôt.
 
-Logos vérifiés : `logoPath` des lines_picto.csv, `companyLogo`, `lineLogo` et
-`lineLogoDark` des trafic.json. Un logo peut être donné (voir networks.php) :
+Logos vérifiés : `logoPath` des lines_picto.csv, `companyLogo`, `lineLogo`,
+`lineLogoDark` et `logo` (en-têtes de groupe) des trafic.json. Un logo peut être donné (voir networks.php) :
   - relativement au dossier du réseau : « rer/RER_A.png » ;
   - relativement au dossier du dépôt : « /logo/fr/idf/rer/RER_A.png » ;
   - par une URL complète vers le dépôt : « https://hexatransit.fr/assets/… ».
@@ -43,6 +43,7 @@ def logos_in_trafic(data):
                 if isinstance(item, dict):
                     yield item.get('lineLogo')
                     yield item.get('lineLogoDark')
+                    yield item.get('logo')  # en-tête de groupe
 
 
 def main():

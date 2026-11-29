@@ -47,7 +47,23 @@
               "properties": {
                 "transportLogo": {
                   "type": "string",
-                  "description": "Relative path to an icon used as transport mode header (e.g. 'assets/icons/transportMode/metro_white.png')."
+                  "description": "Relative path to an icon used as transport mode header (e.g. 'assets/icons/transportMode/metro_white.png'). Also gives the mode of the group (service map)."
+                },
+                "title": {
+                  "description": "Optional: custom title of the group, shown instead of the mode name (e.g. 'Tokyo Metro'). Either a string, or the title per language ({\"fr\": \"Autres lignes\", \"en\": \"Other lines\"}, with at least \"en\").",
+                  "oneOf": [
+                    { "type": "string", "minLength": 1 },
+                    {
+                      "type": "object",
+                      "required": ["en"],
+                      "propertyNames": { "pattern": "^[a-z]{2}$" },
+                      "additionalProperties": { "type": "string", "minLength": 1 }
+                    }
+                  ]
+                },
+                "logo": {
+                  "type": "string",
+                  "description": "Optional: logo of the group (e.g. the operator's), shown instead of the mode icon: path relative to the network folder (e.g. 'operators/tokyometro.png'), or absolute URL."
                 }
               },
               "additionalProperties": true

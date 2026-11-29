@@ -8,7 +8,8 @@
 //   - countryFlag : pays du drapeau (« FR ») ;
 //   - alerts      : URL du relais des alertes (alerts.php), si le réseau a
 //     un flux GTFS-RT.
-// Les logos (companyLogo, lineLogo, lineLogoDark) et le tracé des lignes
+// Les logos (companyLogo, lineLogo, lineLogoDark, logo des en-têtes de
+// groupe) et le tracé des lignes
 // (shapes) sont publiés en URL complètes. La liste est triée par pays puis par companyId.
 
 require __DIR__ . DIRECTORY_SEPARATOR . 'networks.php';
@@ -59,7 +60,8 @@ function complete_entry(array $entry, array $network): array
             if (!is_array($group)) continue;
             foreach ($group as $i => $item) {
                 if (!is_array($item)) continue;
-                foreach (['lineLogo', 'lineLogoDark'] as $key) {
+                // lineLogo/lineLogoDark des lignes, logo des en-têtes de groupe
+                foreach (['lineLogo', 'lineLogoDark', 'logo'] as $key) {
                     if (isset($item[$key]) && is_string($item[$key])) {
                         $entry['lines'][$g][$i][$key] = asset_url($item[$key], $url);
                     }

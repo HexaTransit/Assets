@@ -80,6 +80,34 @@ be moved without rewriting its files. Paths relative to the repository
 
 `python .github/scripts/check_layout.py` checks the layout (also run by CI).
 
+### Line groups
+
+In `trafic.json`, `lines` is a list of groups: the first item of each group is
+its header, the next ones are its lines. The header gives the mode icon
+(`transportLogo`), which also names the group ("Métro", "Train"…). Two
+optional fields customize it, e.g. to group the lines by operator:
+
+- `title`: shown instead of the mode name, either a string or the title per
+  language (with at least `en`);
+- `logo`: shown instead of the mode icon (e.g. the operator's logo), path
+  relative to the network folder, like the other logos.
+
+```json
+[
+  {"transportLogo": "assets/icons/transportMode/metro_white.png",
+   "title": "Tokyo Metro", "logo": "operators/tokyometro.png"},
+  {"lineId": "TokyoMetro.Ginza", "lineName": "Ginza Line", "lineLogo": "metro/G.png"}
+],
+[
+  {"transportLogo": "assets/icons/transportMode/train_white.png",
+   "title": {"fr": "Autres lignes", "en": "Other lines", "ja": "その他の路線"}},
+  {"lineId": "TWR.Rinkai", "lineName": "Rinkai Line", "lineLogo": "train/R.png"}
+]
+```
+
+Keep `transportLogo` in every header: it is the fallback of `logo`, and gives
+the mode of the lines for the service map.
+
 ### Transitous feeds
 
 The app gets its data from [Transitous](https://transitous.org), where every
