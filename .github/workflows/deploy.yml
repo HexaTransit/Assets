@@ -6,15 +6,25 @@ on:
   pull_request:
     branches: ["*"]
 
+permissions:
+  contents: read
+
+# Un seul run à la fois par branche. Hors main, un nouveau push annule le run
+# en cours ; sur main on attend la fin, pour ne jamais couper un rsync --delete.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
-  syntax-check:
-    name: Syntax check (CSV & JSON)
+  checks:
+    name: Syntax & architecture checks
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Run syntax checks
+      - name: Run syntax checks (CSV & JSON)
         run: python .github/scripts/check_syntax.py
 
       - name: Check repository layout (logo/<country>/<network>/)
@@ -23,24 +33,17 @@ jobs:
       - name: Check logo paths existence
         run: python .github/scripts/check_logo_path_existence.py
 
-  architecture-check:
-    name: Architecture check
-    runs-on: ubuntu-latest
-    needs: syntax-check
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-
       - name: Run architecture checks for trafic.json files
         run: python .github/scripts/check_structure_trafic.py
 
       - name: Check line shapes (shapes.geojson)
         run: python .github/scripts/check_line_shapes.py
 
+  # En parallèle de `checks` : c'est le job le plus long (téléchargement des GTFS)
   gtfs-check:
     name: GTFS routes check
     runs-on: ubuntu-latest
-    needs: architecture-check
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -49,12 +52,22 @@ jobs:
         run: python .github/scripts/check_transitous_routes.py --suggest
 
   deploy:
-    if: github.ref == 'refs/heads/main'
-    needs: [syntax-check, architecture-check, gtfs-check]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [checks, gtfs-check]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+
+      # Images déjà réduites lors des déploiements précédents (clé = contenu)
+      - name: Restore shrunk images cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/images
+          key: images-${{ hashFiles('.github/scripts/build_images.py') }}-${{ hashFiles('logo/**/*.png', 'logo/**/*.jpg', 'logo/**/*.jpeg', 'logo/**/*.webp') }}
+          restore-keys: |
+            images-${{ hashFiles('.github/scripts/build_images.py') }}-
 
       - name: Set up SSH key
         uses: webfactory/ssh-agent@v0.10.0
@@ -70,11 +83,11 @@ jobs:
 
       - name: Shrink published images (pictos 256 px, logos 768 px)
         run: |
-          pip install Pillow
-          python .github/scripts/build_images.py
+          pip install --quiet Pillow
+          python .github/scripts/build_images.py --cache .cache/images
 
       - name: Copy files to server
         run: |
-          rsync -avz --checksum --delete --exclude='.git*' ./ jouca@217.182.174.221:/var/www/html/hexatransit/assets
+          rsync -avz --checksum --delete --exclude='.git*' --exclude='.cache' ./ jouca@217.182.174.221:/var/www/html/hexatransit/assets
         env:
           SSH_AUTH_SOCK: ${{ env.SSH_AUTH_SOCK }}

@@ -32,6 +32,7 @@ import re
 import sys
 import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from collections import defaultdict
 
 FEEDS_URL = 'https://raw.githubusercontent.com/public-transport/transitous/main/feeds/{region}.json'
@@ -209,6 +210,8 @@ def main():
     parser.add_argument('--fix', action='store_true')
     parser.add_argument('--strict', action='store_true')
     parser.add_argument('--timeout', type=int, default=120)
+    parser.add_argument('--jobs', type=int, default=8,
+                        help='téléchargements GTFS simultanés (défaut : 8)')
     args = parser.parse_args()
 
     networks = read_networks(args.logo_dir, set(args.network))
@@ -221,6 +224,17 @@ def main():
 
     regions = {feed.split('-', 1)[0] for feeds, _ in networks.values() for feed in feeds}
     feed_urls = load_feed_urls(regions, args.timeout) if regions else {}
+
+    # Téléchargement des GTFS en parallèle : c'est l'essentiel du temps
+    def fetch(feed):
+        try:
+            return feed, read_routes(http_get(feed_urls[feed], args.timeout)), None
+        except Exception as e:  # noqa: BLE001
+            return feed, None, e
+
+    wanted = sorted({f for feeds, _ in networks.values() for f in feeds if f in feed_urls})
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        fetched = {feed: (routes, err) for feed, routes, err in pool.map(fetch, wanted)}
 
     routes_cache = {}
     for net, (feeds, sources) in networks.items():
@@ -238,12 +252,10 @@ def main():
                     print('ERROR -', msg)
                     errors.append(msg)
                     continue
-                print(f'{net}: téléchargement de {feed} ({url})')
-                try:
-                    routes_cache[feed] = read_routes(http_get(url, args.timeout))
-                except Exception as e:  # noqa: BLE001
-                    routes_cache[feed] = None
-                    warn(f'{net}: échec du GTFS de {feed}: {e}')
+                print(f'{net}: GTFS de {feed} ({url})')
+                routes_cache[feed], err = fetched[feed]
+                if err is not None:
+                    warn(f'{net}: échec du GTFS de {feed}: {err}')
             if routes_cache.get(feed):
                 routes.extend(routes_cache[feed])
 

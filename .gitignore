@@ -2,3 +2,5 @@
 # Tracés compacts, construits au déploiement (build_line_shapes.py)
 *.min.json
 __pycache__/
+# Cache des images réduites au déploiement (build_images.py --cache)
+.cache/

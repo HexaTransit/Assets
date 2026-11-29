@@ -14,11 +14,19 @@ est plus léger. Nécessite Pillow (pip install Pillow).
 
   python .github/scripts/build_images.py            # réduit sur place
   python .github/scripts/build_images.py --dry-run  # n'affiche que le gain
+  python .github/scripts/build_images.py --cache .cache/images
+
+Avec --cache, le résultat de chaque image est mémorisé selon le contenu du
+fichier : seules les images nouvelles ou modifiées sont recompressées (le
+dossier est conservé entre deux déploiements par actions/cache). Les entrées
+qui ne servent plus sont supprimées pour que le cache ne grossisse pas.
 """
 import argparse
+import hashlib
 import io
 import os
 import sys
+from concurrent.futures import ProcessPoolExecutor
 
 from PIL import Image
 
@@ -57,25 +65,57 @@ def shrink(path, limit):
     return data if len(data) < os.path.getsize(path) else None
 
 
+def process(task):
+    """(chemin, taille, contenu réduit ou None, clé de cache) d'une image."""
+    path, cache_dir = task
+    limit = limit_for(path)
+    with open(path, 'rb') as f:
+        raw = f.read()
+    key = None
+    if cache_dir:
+        key = f'{hashlib.sha256(raw).hexdigest()}-{limit}'
+        hit = os.path.join(cache_dir, key)
+        if os.path.isfile(hit):
+            with open(hit, 'rb') as f:
+                data = f.read()
+            # Fichier vide : image déjà jugée sans gain possible
+            return path, len(raw), data or None, key
+    try:
+        data = shrink(path, limit)
+    except Exception as e:  # image illisible : publiée telle quelle
+        print(f'{path}: ignorée ({e})', file=sys.stderr)
+        return path, len(raw), None, None
+    if cache_dir:
+        with open(os.path.join(cache_dir, key), 'wb') as f:
+            f.write(data or b'')
+    return path, len(raw), data, key
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--cache', metavar='DOSSIER',
+                        help='mémorise les images réduites entre deux lancements')
+    parser.add_argument('--jobs', type=int, default=os.cpu_count() or 1,
+                        help='processus en parallèle (défaut : nombre de cœurs)')
     args = parser.parse_args()
 
+    if args.cache:
+        os.makedirs(args.cache, exist_ok=True)
+    paths = sorted(
+        os.path.join(root, name)
+        for root, _, files in os.walk(LOGO)
+        for name in files if name.lower().endswith(EXTENSIONS)
+    )
+
     before = after = count = 0
-    for root, _, files in os.walk(LOGO):
-        for name in sorted(files):
-            if not name.lower().endswith(EXTENSIONS):
-                continue
-            path = os.path.join(root, name)
-            size = os.path.getsize(path)
+    used = set()
+    with ProcessPoolExecutor(max_workers=args.jobs) as pool:
+        tasks = ((path, args.cache) for path in paths)
+        for path, size, data, key in pool.map(process, tasks, chunksize=16):
             before += size
-            try:
-                data = shrink(path, limit_for(path))
-            except Exception as e:  # image illisible : publiée telle quelle
-                print(f'{path}: ignorée ({e})', file=sys.stderr)
-                data = None
+            used.add(key)
             if data is None:
                 after += size
                 continue
@@ -84,6 +124,11 @@ def main():
             if not args.dry_run:
                 with open(path, 'wb') as f:
                     f.write(data)
+
+    if args.cache:
+        for name in os.listdir(args.cache):
+            if name not in used:
+                os.remove(os.path.join(args.cache, name))
     print(f'{count} image(s) réduite(s) : {before // 1024} Ko -> {after // 1024} Ko')
     return 0
 
