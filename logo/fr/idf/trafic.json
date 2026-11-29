@@ -4,6 +4,7 @@
     "city": "Paris",
     "companyLogo": "idfm.png",
     "gtfsRTUrl": "http://gtfsidfm.clarifygdps.com/gtfs-rt-alerts-idfm",
+    "shapes": "shapes.geojson",
     "lines": [
         [
             {

@@ -18,6 +18,7 @@ logo/
 │   │   ├── lines_picto.csv  ← line pictograms
 │   │   ├── trafic.json      ← service alerts configuration
 │   │   ├── transitous.json  ← Transitous feeds of the network
+│   │   ├── shapes.geojson   ← line paths for the service map (optional)
 │   │   ├── idfm.png
 │   │   └── metro/, rer/, bus/…
 │   └── star/                ← network "fr-star"
@@ -93,6 +94,43 @@ or [de.json](https://github.com/public-transport/transitous/blob/main/feeds/de.j
 python .github/scripts/check_transitous_routes.py --network fr-star --suggest
 python .github/scripts/check_transitous_routes.py --network fr-star --fix
 ```
+
+### Line paths (service map)
+
+The service updates screen of the app has a map showing the disrupted lines.
+It draws the paths of `shapes.geojson`, declared in `trafic.json` with
+`"shapes": "shapes.geojson"`. It is a GeoJSON FeatureCollection with one
+Feature per line, identified by its `lineId` from `trafic.json`:
+
+```json
+{"type": "Feature",
+ "properties": {"lineId": "IDFM:C01742", "name": "RER A", "color": "#FF1400"},
+ "geometry": {"type": "MultiLineString", "coordinates": [[[2.04059, 48.93324], …]]}}
+```
+
+Generate it from the lines of `trafic.json`:
+
+```
+python .github/scripts/generate_line_shapes.py --network fr-star
+python .github/scripts/generate_line_shapes.py --network fr-idf --source idfm
+```
+
+- `--source gtfs` (default) reads `shapes.txt` of the GTFS feeds of
+  `transitous.json`;
+- `--source idfm` reads the open data of Île-de-France Mobilités (the IDFM
+  GTFS has no `shapes.txt`);
+- `--source geojson:<URL>` reads any GeoJSON whose Features carry the line id
+  in `--id-property` (and its color in `--color-property`);
+- `--line <lineId>` regenerates only that line.
+- bus lines (groups whose `transportLogo` is `…/bus_white.png`) are left
+  out, as they would clutter the map; `--skip-mode <mode>` chooses the modes
+  to leave out (`--skip-mode none` draws every line).
+
+Lines missing from the source keep their existing path, so you can draw the
+remaining ones by hand (e.g. with [geojson.io](https://geojson.io)) and add
+them to the file. Paths are simplified to ~10 m to keep the file light
+(the check fails above 5 MB). `python .github/scripts/check_line_shapes.py`
+checks the file (also run by CI).
 
 ### How to Contribute via Pull Request
 

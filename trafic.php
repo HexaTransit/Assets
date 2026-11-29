@@ -6,8 +6,8 @@
 //   - country     : code du pays (« fr ») ;
 //   - countryName : nom du pays par langue ({"fr": "France", …}) ;
 //   - countryFlag : pays du drapeau (« FR »).
-// Les logos (companyLogo, lineLogo, lineLogoDark) sont publiés en URL
-// complètes. La liste est triée par pays puis par companyId.
+// Les logos (companyLogo, lineLogo, lineLogoDark) et le tracé des lignes
+// (shapes) sont publiés en URL complètes. La liste est triée par pays puis par companyId.
 
 require __DIR__ . DIRECTORY_SEPARATOR . 'networks.php';
 
@@ -31,8 +31,10 @@ function complete_entry(array $entry, array $network): array
     $entry['country'] = $network['country'];
     $entry['countryName'] = $info['name'] ?? new stdClass();
     $entry['countryFlag'] = $info['flag'] ?? strtoupper($network['country']);
-    if (isset($entry['companyLogo'])) {
-        $entry['companyLogo'] = asset_url($entry['companyLogo'], $url);
+    foreach (['companyLogo', 'shapes'] as $key) {
+        if (isset($entry[$key])) {
+            $entry[$key] = asset_url($entry[$key], $url);
+        }
     }
     if (isset($entry['lines']) && is_array($entry['lines'])) {
         foreach ($entry['lines'] as $g => $group) {

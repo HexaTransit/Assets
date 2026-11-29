@@ -34,6 +34,9 @@ jobs:
       - name: Run architecture checks for trafic.json files
         run: python .github/scripts/check_structure_trafic.py
 
+      - name: Check line shapes (shapes.geojson)
+        run: python .github/scripts/check_line_shapes.py
+
   gtfs-check:
     name: GTFS routes check
     runs-on: ubuntu-latest
