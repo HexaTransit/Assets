@@ -19,6 +19,7 @@ logo/
 │   │   ├── trafic.json      ← service alerts configuration
 │   │   ├── transitous.json  ← Transitous feeds of the network
 │   │   ├── shapes.geojson   ← line paths for the service map (optional)
+│   │   ├── rules.json       ← data quirks of its feeds (optional, see below)
 │   │   ├── idfm.png
 │   │   └── metro/, rer/, bus/…
 │   └── star/                ← network "fr-star"
@@ -196,6 +197,41 @@ than curl. To test on a saved feed:
 ```
 php alerts.php --network=fr-idf --feed=alerts.pb
 ```
+
+### Network rules
+
+The app knows no network: everything specific to a feed lives in an
+optional `rules.json` in the network folder. `rules.php` publishes the rules
+of every network, indexed by the feeds of its `transitous.json`, with the
+logos as full URLs. The app keeps a copy on the phone; without it, it falls
+back to its generic behaviour. All fields are optional:
+
+| Field | Meaning |
+|---|---|
+| `modeFixes` | Wrong modes in the feed: `{"match", "mode", "fromModes"?}`. A trip whose name (`displayName`, else the line name) matches `match` gets `mode`, only when its mode is in `fromModes` if given. |
+| `brands` | Commercial brands of trains sharing one route: `{"match", "name", "logo"?, "modes"?}`. A trip whose name matches becomes the line `name` (one line, one pill and one filter per brand), shown with `logo` if given, else as a pill with its name. `modes` limits the brand to these modes. The first match wins: put the most specific first. |
+| `modeLogos` | Logo of the routes without a brand (no name, e.g. the routes of a station), by mode: `{"HIGHSPEED_RAIL": "brands/tgv.png"}`. |
+| `missionCode` | Pattern of the mission codes published as destination (`"^[A-Z][A-Z0-9]{3}$"` for the RER): shown as a code next to the real destination. |
+| `copiedLines` | Line names under which the feed republishes trains of another feed (`["TER"]`): the app hides these copies when the original train is shown. |
+| `markerIcons` | Map marker icon of a stop served by some lines: `{"lines", "modes"?, "icon"}`, where `lines` matches the line name and `icon` is one of `bus`, `tram`, `metro`, `rer`, `train`, `ferry`, `cable`. |
+
+Patterns are regular expressions, case-insensitive except `missionCode`
+(« NORA » is a code, « Orly » a destination). Example
+(`logo/fr/sncf/rules.json`):
+
+```json
+{
+  "modeFixes": [{"match": "^OUIGO\\b", "mode": "HIGHSPEED_RAIL"}],
+  "brands": [
+    {"match": "^OUIGO\\b", "name": "OUIGO", "logo": "brands/ouigo.png"},
+    {"match": "^(TGV INOUI|INOUI|TGV)\\b", "name": "TGV INOUI", "logo": "brands/tgv.png"}
+  ],
+  "modeLogos": {"HIGHSPEED_RAIL": "brands/tgv.png"}
+}
+```
+
+`python .github/scripts/check_rules.py` checks the files (also run by CI);
+`php rules.php` shows the published result.
 
 ### How to Contribute via Pull Request
 

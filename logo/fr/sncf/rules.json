@@ -1,0 +1,22 @@
+{
+  "modeFixes": [
+    {"match": "^OUIGO[ _]TC\\b", "mode": "LONG_DISTANCE"},
+    {"match": "^OUIGO\\b", "mode": "HIGHSPEED_RAIL"},
+    {"match": "^(TGV|INOUI|Lyria)\\b", "fromModes": ["BUS", "COACH"], "mode": "HIGHSPEED_RAIL"},
+    {"match": "^(Intercit|ICN\\b|IC\\b)", "fromModes": ["BUS", "COACH"], "mode": "LONG_DISTANCE"}
+  ],
+  "brands": [
+    {"match": "^OUIGO[ _]TC\\b", "name": "OUIGO TC", "logo": "brands/sncf-ouigo.png"},
+    {"match": "^OUIGO\\b", "name": "OUIGO", "logo": "brands/sncf-ouigo.png"},
+    {"match": "^(TGV )?Lyria\\b", "name": "Lyria", "logo": "brands/tgv-lyria.png"},
+    {"match": "^(TGV INOUI|INOUI|TGV)\\b", "name": "TGV INOUI", "logo": "brands/sncf-inoui.png"},
+    {"match": "^ICE\\b", "name": "ICE", "logo": "brands/sncf-x-db.png"},
+    {"match": "^(Eurostar|EST)\\b", "name": "Eurostar", "logo": "brands/eurostar.png"},
+    {"match": "^(Intercit|ICN\\b|IC\\b)", "name": "Intercités", "logo": "brands/sncf-intercites.png"},
+    {"match": "^TER\\b", "modes": ["REGIONAL_RAIL", "REGIONAL_FAST_RAIL"], "name": "TER", "logo": "brands/ter.png"}
+  ],
+  "modeLogos": {
+    "HIGHSPEED_RAIL": "brands/tgv.png",
+    "REGIONAL_RAIL": "brands/ter.png"
+  }
+}
