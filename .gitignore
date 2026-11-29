@@ -1,1 +1,4 @@
 .DS_Store
+# Tracés compacts, construits au déploiement (build_line_shapes.py)
+*.min.json
+__pycache__/

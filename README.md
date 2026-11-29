@@ -34,6 +34,14 @@ logo/
   networks) for the country picker of the app, which shows each country's
   outline filled with its flag.
 
+### Image sizes
+
+Provide logos in good quality (any size): at deployment,
+`build_images.py` shrinks the published copies, without changing the files
+of the repository nor their URLs. Line pictograms (in the mode folders) are
+reduced to 256 px, network logos and flags to 768 px, so the app downloads
+~10 KB per pictogram instead of up to several hundred.
+
 ### Logo paths
 
 In `lines_picto.csv` (`logoPath`) and `trafic.json` (`companyLogo`,
@@ -126,11 +134,32 @@ python .github/scripts/generate_line_shapes.py --network fr-idf --source idfm
   out, as they would clutter the map; `--skip-mode <mode>` chooses the modes
   to leave out (`--skip-mode none` draws every line).
 
+The generator merges the overlapping variants of a line (directions,
+branches) into a single network of paths, so the file stays light. At
+deployment, `build_line_shapes.py` turns each `shapes.geojson` into a compact
+`shapes.min.json` (Google encoded polylines, not versioned), which
+`trafic.php` publishes instead: ~40 KB transferred for the whole IDF.
+
 Lines missing from the source keep their existing path, so you can draw the
 remaining ones by hand (e.g. with [geojson.io](https://geojson.io)) and add
-them to the file. Paths are simplified to ~10 m to keep the file light
+them to the file. Paths are simplified to ~10 m
 (the check fails above 5 MB). `python .github/scripts/check_line_shapes.py`
 checks the file (also run by CI).
+
+### Real-time alerts relay
+
+The app does not download the GTFS-RT feeds (`gtfsRTUrl`) itself:
+`alerts.php?network=<companyId>` reads each feed at most once a minute for
+all users and returns only the alerts of the lines of `trafic.json`, as
+compressed JSON with an ETag (empty 304 when nothing changed). For the IDF,
+~30 KB instead of ~150 KB per refresh. `trafic.php` publishes its URL as
+`alerts` for every network with a `gtfsRTUrl`; nothing to add in the
+network files. The decoding (`gtfs_rt.php`) needs no PHP extension other
+than curl. To test on a saved feed:
+
+```
+php alerts.php --network=fr-idf --feed=alerts.pb
+```
 
 ### How to Contribute via Pull Request
 

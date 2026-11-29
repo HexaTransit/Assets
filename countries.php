@@ -63,4 +63,4 @@ foreach ($codes as $code) {
     ];
 }
 
-echo json_encode($countries, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+send_body(json_encode($countries, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));

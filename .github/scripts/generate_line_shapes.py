@@ -223,16 +223,95 @@ def _simplify(points, tol):
     return [p for p, k_ in zip(points, keep) if k_]
 
 
-def clean(lines):
-    """Simplifie, arrondit et dédoublonne les polylignes d'une ligne."""
-    out, seen = [], set()
+def _chains(lines):
+    """Réseau de segments d'une ligne, sans doublons : les variantes d'une
+    même ligne (sens, missions, branches) se superposent en grande partie.
+    Les segments sont ensuite recollés en polylignes aussi longues que
+    possible, coupées aux bifurcations."""
+    adj = defaultdict(set)
     for line in lines:
-        pts = [[round(p[0], DECIMALS), round(p[1], DECIMALS)] for p in line]
-        pts = [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]]
-        pts = _simplify(pts, TOLERANCE_M)
-        key = tuple(map(tuple, pts))
-        if len(pts) >= 2 and key not in seen and key[::-1] not in seen:
-            seen.add(key)
+        pts = [(round(p[0], DECIMALS), round(p[1], DECIMALS)) for p in line]
+        for a, b in zip(pts, pts[1:]):
+            if a != b:
+                adj[a].add(b)
+                adj[b].add(a)
+    used = set()
+
+    def walk(start, nxt):
+        path = [start, nxt]
+        used.add(frozenset((start, nxt)))
+        prev, cur = start, nxt
+        while len(adj[cur]) == 2:
+            follow = next(n for n in adj[cur] if n != prev)
+            edge = frozenset((cur, follow))
+            if edge in used:
+                break
+            used.add(edge)
+            path.append(follow)
+            prev, cur = cur, follow
+        return path
+
+    chains = []
+    # Depuis les extrémités et bifurcations (ordre stable), puis les boucles
+    nodes = sorted(adj)
+    for node in [n for n in nodes if len(adj[n]) != 2] + nodes:
+        for nxt in sorted(adj[node]):
+            if frozenset((node, nxt)) not in used:
+                chains.append(walk(node, nxt))
+    return _join(chains)
+
+
+def _join(chains):
+    """Recolle deux à deux, à chaque bifurcation, les morceaux qui se
+    prolongent le plus en ligne droite : moins de polylignes à dessiner."""
+    chains = [list(c) for c in chains]
+    alive = set(range(len(chains)))
+    changed = True
+    while changed:
+        changed = False
+        ends = defaultdict(list)  # nœud -> [(morceau, au début ?)]
+        for i in sorted(alive):
+            c = chains[i]
+            if c[0] == c[-1]:
+                continue  # boucle fermée
+            ends[c[0]].append((i, True))
+            ends[c[-1]].append((i, False))
+        taken = set()
+        for node in sorted(ends):
+            free = [(i, start) for i, start in ends[node] if i not in taken]
+            while len(free) >= 2:
+                def direction(i, start):
+                    c = chains[i]
+                    q = c[1] if start else c[-2]
+                    d = (q[0] - node[0], q[1] - node[1])
+                    n = math.hypot(*d) or 1
+                    return d[0] / n, d[1] / n
+                # Paire la plus « droite » : directions les plus opposées
+                best = min(((a, b) for x, a in enumerate(free) for b in free[x + 1:]
+                            if a[0] != b[0]),
+                           key=lambda ab: sum(u * v for u, v in zip(direction(*ab[0]),
+                                                                    direction(*ab[1]))),
+                           default=None)
+                if best is None:
+                    break
+                (i, i_start), (j, j_start) = best
+                a = chains[i] if not i_start else chains[i][::-1]  # finit au nœud
+                b = chains[j] if j_start else chains[j][::-1]      # part du nœud
+                chains[i] = a + b[1:]
+                alive.discard(j)
+                taken.update((i, j))
+                free = [f for f in free if f[0] not in (i, j)]
+                changed = True
+    return [chains[i] for i in sorted(alive)]
+
+
+def clean(lines):
+    """Dédoublonne, recolle, simplifie et arrondit les polylignes d'une
+    ligne."""
+    out = []
+    for chain in _chains(lines):
+        pts = _simplify([list(p) for p in chain], TOLERANCE_M)
+        if len(pts) >= 2:
             out.append(pts)
     return out
 

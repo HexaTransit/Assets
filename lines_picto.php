@@ -15,7 +15,8 @@ if (php_sapi_name() !== 'cli') {
     header('Content-Disposition: attachment; filename="lines_picto.csv"');
 }
 
-$out = fopen('php://output', 'w');
+// Construit en mémoire pour l'envoyer compressé, avec un ETag (send_body)
+$out = fopen('php://temp', 'w+');
 $firstHeaderPrinted = false;
 
 foreach (networks($logoDir) as $network) {
@@ -83,4 +84,6 @@ foreach (networks($logoDir) as $network) {
     fclose($handle);
 }
 
+rewind($out);
+send_body(stream_get_contents($out));
 fclose($out);

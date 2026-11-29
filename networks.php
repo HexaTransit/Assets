@@ -96,3 +96,46 @@ function asset_url($value, string $networkUrl)
     if ($value[0] === '/') return ASSETS_BASE_URL . ltrim($value, '/');
     return $networkUrl . $value;
 }
+
+/**
+ * Envoie une réponse générée (JSON, CSV) en économisant les données mobiles :
+ *  - ETag (empreinte du contenu) : l'app renvoie If-None-Match et reçoit
+ *    « 304 Not Modified » sans contenu si rien n'a changé ;
+ *  - compression gzip, que Cloudflare n'applique pas à tous les types
+ *    (text/csv notamment).
+ * En ligne de commande, le contenu est simplement affiché.
+ */
+function send_body(string $body): void
+{
+    if (php_sapi_name() === 'cli') {
+        echo $body;
+        return;
+    }
+    $etag = '"' . md5($body) . '"';
+    header('ETag: ' . $etag);
+    header('Cache-Control: no-cache');
+    header('Vary: Accept-Encoding');
+    // Cloudflare/Apache peuvent rendre l'ETag faible (W/) ou le suffixer
+    // (-gzip) : on compare l'empreinte seule
+    $sent = $_SERVER['HTTP_IF_NONE_MATCH'] ?? '';
+    foreach (explode(',', $sent) as $candidate) {
+        $candidate = preg_replace('#^\s*W/#', '', trim($candidate));
+        $candidate = preg_replace('#-gzip"$#', '"', $candidate);
+        if ($candidate === $etag) {
+            http_response_code(304);
+            return;
+        }
+    }
+    $accept = $_SERVER['HTTP_ACCEPT_ENCODING'] ?? '';
+    if (strlen($body) > 1024 && stripos($accept, 'gzip') !== false && function_exists('gzencode')) {
+        $gz = gzencode($body, 6);
+        if ($gz !== false) {
+            header('Content-Encoding: gzip');
+            header('Content-Length: ' . strlen($gz));
+            echo $gz;
+            return;
+        }
+    }
+    header('Content-Length: ' . strlen($body));
+    echo $body;
+}

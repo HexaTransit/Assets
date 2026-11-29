@@ -65,8 +65,16 @@ jobs:
         run: |
           ssh-keyscan 217.182.174.221 >> ~/.ssh/known_hosts
 
+      - name: Build compact line shapes (shapes.min.json)
+        run: python .github/scripts/build_line_shapes.py
+
+      - name: Shrink published images (pictos 256 px, logos 768 px)
+        run: |
+          pip install Pillow
+          python .github/scripts/build_images.py
+
       - name: Copy files to server
         run: |
-          rsync -avz --delete --exclude='.git*' ./ jouca@217.182.174.221:/var/www/html/hexatransit/assets
+          rsync -avz --checksum --delete --exclude='.git*' ./ jouca@217.182.174.221:/var/www/html/hexatransit/assets
         env:
           SSH_AUTH_SOCK: ${{ env.SSH_AUTH_SOCK }}
