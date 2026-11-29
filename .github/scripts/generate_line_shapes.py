@@ -305,15 +305,68 @@ def _join(chains):
     return [chains[i] for i in sorted(alive)]
 
 
+def _drop_redundant(paths, tol_m=15, keep_ratio=0.15):
+    """Retire les morceaux qui longent un morceau plus long de la même ligne :
+    le tracé source contient souvent des voies parallèles à quelques mètres
+    (quais, raccords, double voie) qui ne se superposent pas exactement.
+    Un morceau est gardé si plus de keep_ratio de sa longueur est à plus de
+    tol_m des morceaux déjà gardés. Moitié moins de polylignes à dessiner,
+    sans perdre de branche."""
+    if not paths:
+        return paths
+    kx = 111_320 * math.cos(math.radians(paths[0][0][1]))
+    ky = 111_320
+
+    def xy(p):
+        return p[0] * kx, p[1] * ky
+
+    cell = tol_m * 2
+    grid = defaultdict(list)  # case -> segments gardés qui la touchent
+
+    def add(path):
+        pts = [xy(p) for p in path]
+        for a, b in zip(pts, pts[1:]):
+            for i in range(int(min(a[0], b[0]) // cell) - 1, int(max(a[0], b[0]) // cell) + 2):
+                for j in range(int(min(a[1], b[1]) // cell) - 1, int(max(a[1], b[1]) // cell) + 2):
+                    grid[(i, j)].append((a, b))
+
+    def near(x, y):
+        for a, b in grid.get((int(x // cell), int(y // cell)), ()):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            n = dx * dx + dy * dy
+            t = 0 if n == 0 else max(0.0, min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy) / n))
+            if math.hypot(x - a[0] - t * dx, y - a[1] - t * dy) <= tol_m:
+                return True
+        return False
+
+    def samples(path):
+        """Points tous les ~10 m le long du morceau."""
+        out = []
+        for a, b in zip(path, path[1:]):
+            (ax, ay), (bx, by) = xy(a), xy(b)
+            n = max(1, int(math.hypot(bx - ax, by - ay) // 10))
+            out += [(ax + (bx - ax) * k / n, ay + (by - ay) * k / n) for k in range(n)]
+        return out + [xy(path[-1])]
+
+    kept = []
+    for path in sorted(paths, key=lambda p: len(samples(p)), reverse=True):
+        pts = samples(path)
+        far = sum(1 for x, y in pts if not near(x, y))
+        if not kept or far / len(pts) > keep_ratio:
+            kept.append(path)
+            add(path)
+    return kept
+
+
 def clean(lines):
     """Dédoublonne, recolle, simplifie et arrondit les polylignes d'une
-    ligne."""
+    ligne, puis retire les morceaux redondants."""
     out = []
     for chain in _chains(lines):
         pts = _simplify([list(p) for p in chain], TOLERANCE_M)
         if len(pts) >= 2:
             out.append(pts)
-    return out
+    return _drop_redundant(out)
 
 
 # ---------------------------------------------------------------------------
