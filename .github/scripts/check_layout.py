@@ -2,7 +2,8 @@
 """Vérifie l'organisation du dépôt : logo/<pays>/<réseau>/.
 
   - chaque dossier de logo/ est un code pays ISO 3166-1 en minuscules (« fr »)
-    et contient un country.json valide ;
+    et contient un country.json valide, son drapeau (flag.png) et son
+    contour (shape.svg, voir generate_country_shape.py) ;
   - chaque réseau est un dossier logo/<pays>/<réseau>/ ; son identifiant est
     « <pays>-<réseau> » (« fr-idf ») et doit être celui utilisé dans la
     colonne agency_id de lines_picto.csv et le companyId de trafic.json ;
@@ -42,10 +43,22 @@ def main():
         except json.JSONDecodeError as e:
             errors.append(f'{info_path}: JSON invalide ({e})')
 
+        if not os.path.isfile(os.path.join(cdir, 'flag.png')):
+            errors.append(f'{cdir}/flag.png: drapeau manquant (PNG, proportions officielles)')
+        shape = os.path.join(cdir, 'shape.svg')
+        if not os.path.isfile(shape):
+            errors.append(f'{shape}: contour manquant '
+                          '(python .github/scripts/generate_country_shape.py <pays> <A3>)')
+        else:
+            with open(shape, encoding='utf-8') as f:
+                svg = f.read()
+            if not re.search(r'viewBox="[-\d.\s,]+"', svg) or not re.search(r'<path[^>]*\sd="', svg):
+                errors.append(f'{shape}: doit avoir une viewBox et un <path d="…">')
+
         for net in sorted(os.listdir(cdir)):
             ndir = os.path.join(cdir, net)
             if not os.path.isdir(ndir):
-                if net != 'country.json':
+                if net not in ('country.json', 'flag.png', 'shape.svg'):
                     errors.append(f'{ndir}: fichier inattendu (un dossier par réseau)')
                 continue
             if not FOLDER.match(net):

@@ -12,6 +12,8 @@ Networks are grouped by country:
 logo/
 ├── fr/                      ← country (ISO 3166-1 code, lowercase)
 │   ├── country.json         ← country name per language
+│   ├── flag.png             ← flag (official proportions)
+│   ├── shape.svg            ← country outline (see below)
 │   ├── idf/                 ← network "fr-idf" (= <country>-<folder>)
 │   │   ├── lines_picto.csv  ← line pictograms
 │   │   ├── trafic.json      ← service alerts configuration
@@ -27,6 +29,9 @@ logo/
 - `lines_picto.php` and `trafic.php` merge the files of every network.
   `trafic.php` also adds `country`, `countryName` and `countryFlag` to each
   network, so the app can group networks by country.
+- `countries.php` lists the countries (name, flag, outline, number of
+  networks) for the country picker of the app, which shows each country's
+  outline filled with its flag.
 
 ### Logo paths
 
@@ -52,7 +57,17 @@ be moved without rewriting its files. Paths relative to the repository
      "name": { "fr": "Allemagne", "en": "Germany", "de": "Deutschland" }
    }
    ```
-2. Add each network in `logo/<code>/<network>/`, with the layout above.
+2. Add its flag as `logo/<code>/flag.png` (PNG, official proportions, e.g.
+   from the public-domain flags of Wikimedia Commons).
+3. Generate its outline `logo/<code>/shape.svg` from Natural Earth (public
+   domain), with the ISO 3166-1 alpha-3 code of the country:
+   ```
+   python .github/scripts/generate_country_shape.py de DEU
+   ```
+   For a country with distant territories, keep the main land with
+   `--bbox lon_min lat_min lon_max lat_max`, e.g. metropolitan France:
+   `python .github/scripts/generate_country_shape.py fr FRA --bbox -6 41 10 52`.
+4. Add each network in `logo/<code>/<network>/`, with the layout above.
 
 `python .github/scripts/check_layout.py` checks the layout (also run by CI).
 
