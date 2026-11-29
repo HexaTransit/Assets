@@ -1,5 +1,7 @@
 {
     "companyId": "fr-semo",
+    "companyName": "SEMO",
+    "city": "Vernon",
     "companyLogo": "semo.png",
     "gtfsRTUrl": "https://proxy.transport.data.gouv.fr/resource/seine-eure-semo-gtfs-rt-alerts?token=fPqZ-hbjxPj2wApB8E3nEEqdHZi78ZBUkp37IpoaDOM",
     "lines": [

@@ -1,5 +1,7 @@
 {
     "companyId": "fr-transurbain",
+    "companyName": "Transurbain",
+    "city": "Évreux",
     "companyLogo": "transurbain.png",
     "gtfsRTUrl": "https://proxy.transport.data.gouv.fr/resource/transurbain-evreux-gtfs-rt-service-alert?token=fPqZ-hbjxPj2wApB8E3nEEqdHZi78ZBUkp37IpoaDOM",
     "lines": [

@@ -1,5 +1,7 @@
 {
   "companyId": "fr-astuce",
+  "companyName": "Astuce",
+  "city": "Rouen",
   "companyLogo": "astuce.png",
   "gtfsRTUrl": "https://gtfs.flocaseih.me/service_alerts.pb",
   "lines": [

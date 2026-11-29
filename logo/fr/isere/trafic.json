@@ -1,5 +1,7 @@
 {
     "companyId": "fr-isere",
+    "companyName": "Cars Région Isère",
+    "city": "Grenoble",
     "companyLogo": "aura-38.png",
     "gtfsRTUrl": "https://www.itinisere.fr/ftp/gtfsrt/GtfsRT.Disruptions.CG38.pb",
     "lines": [

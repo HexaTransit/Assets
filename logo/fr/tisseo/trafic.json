@@ -1,5 +1,7 @@
 {
   "companyId": "fr-tisseo",
+  "companyName": "Tisséo",
+  "city": "Toulouse",
   "companyLogo": "tisseo.png",
   "gtfsRTUrl": "https://api.tisseo.fr/opendata/gtfsrt/Alert.pb",
   "lines": [

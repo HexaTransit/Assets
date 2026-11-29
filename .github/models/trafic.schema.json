@@ -10,6 +10,14 @@
       "type": "string",
       "description": "Unique identifier for the company (e.g. 'fr-idf'). Required for single company configurations. Omit when multiple companies share the same configuration (each line must then have its own companyId)."
     },
+    "companyName": {
+      "type": "string",
+      "description": "Optional: display name of the network (e.g. 'STAR'), used by the search of the app."
+    },
+    "city": {
+      "type": "string",
+      "description": "Optional: main city served (e.g. 'Rennes'), used by the search of the app."
+    },
     "companyLogo": {
       "type": "string",
       "description": "Company logo: path relative to the network folder (e.g. 'idfm.png'), or absolute URL."

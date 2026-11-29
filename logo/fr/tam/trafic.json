@@ -1,5 +1,7 @@
 {
     "companyId": "fr-tam",
+    "companyName": "TaM",
+    "city": "Montpellier",
     "companyLogo": "TAM.png",
     "gtfsRTUrl": "https://data.montpellier3m.fr/TAM_MMM_GTFSRT/Alert.pb",
     "lines": [

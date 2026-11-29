@@ -1,5 +1,7 @@
 {
     "companyId": "fr-star",
+    "companyName": "STAR",
+    "city": "Rennes",
     "companyLogo": "star.png",
     "gtfsRTUrl": "https://proxy.transport.data.gouv.fr/resource/star-rennes-integration-gtfs-rt-alerts",
     "lines": [

@@ -1,5 +1,7 @@
 {
     "companyId": "fr-idf",
+    "companyName": "Île-de-France Mobilités",
+    "city": "Paris",
     "companyLogo": "idfm.png",
     "gtfsRTUrl": "http://gtfsidfm.clarifygdps.com/gtfs-rt-alerts-idfm",
     "lines": [
