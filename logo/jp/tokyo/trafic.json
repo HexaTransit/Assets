@@ -59,11 +59,6 @@
                 "lineId": "TokyoMetro.Fukutoshin",
                 "lineName": "Fukutoshin Line",
                 "lineLogo": "metro/F.png"
-            }
-        ],
-        [
-            {
-                "transportLogo": "assets/icons/transportMode/metro_white.png"
             },
             {
                 "lineId": "Toei.Asakusa",
@@ -89,16 +84,21 @@
                 "lineId": "Toei.NipporiToneri",
                 "lineName": "Nippori-Toneri Liner",
                 "lineLogo": "metro/NT.png"
-            }
-        ],
-        [
-            {
-                "transportLogo": "assets/icons/transportMode/tram_white.png"
             },
             {
-                "lineId": "Toei.Arakawa",
-                "lineName": "Tokyo Sakura Tram (Arakawa Line)",
-                "lineLogo": "tram/SA.png"
+                "lineId": "Yurikamome.Yurikamome",
+                "lineName": "Yurikamome",
+                "lineLogo": "metro/U.png"
+            },
+            {
+                "lineId": "TokyoMonorail.HanedaAirport",
+                "lineName": "Tokyo Monorail",
+                "lineLogo": "monorail/MO.png"
+            },
+            {
+                "lineId": "TamaMonorail.TamaMonorail",
+                "lineName": "Tama Monorail",
+                "lineLogo": "monorail/TT.png"
             }
         ],
         [
@@ -137,12 +137,7 @@
             },
             {
                 "lineId": "JR-East.Yokosuka",
-                "lineName": "JR Yokosuka Line",
-                "lineLogo": "train/JO.png"
-            },
-            {
-                "lineId": "JR-East.SobuRapid",
-                "lineName": "JR Sōbu Rapid Line",
+                "lineName": "JR Yokosuka / Sōbu Rapid Line",
                 "lineLogo": "train/JO.png"
             },
             {
@@ -152,12 +147,7 @@
             },
             {
                 "lineId": "JR-East.Utsunomiya",
-                "lineName": "JR Utsunomiya Line",
-                "lineLogo": "train/JU.png"
-            },
-            {
-                "lineId": "JR-East.Takasaki",
-                "lineName": "JR Takasaki Line",
+                "lineName": "JR Utsunomiya / Takasaki Line",
                 "lineLogo": "train/JU.png"
             },
             {
@@ -194,11 +184,6 @@
                 "lineId": "JR-East.NaritaExpress",
                 "lineName": "Narita Express (N'EX)",
                 "lineLogo": "train/NEX.png"
-            }
-        ],
-        [
-            {
-                "transportLogo": "assets/icons/transportMode/train_white.png"
             },
             {
                 "lineId": "TWR.Rinkai",
@@ -209,21 +194,16 @@
                 "lineId": "MIR.TsukubaExpress",
                 "lineName": "Tsukuba Express",
                 "lineLogo": "train/TX.png"
+            }
+        ],
+        [
+            {
+                "transportLogo": "assets/icons/transportMode/tram_white.png"
             },
             {
-                "lineId": "Yurikamome.Yurikamome",
-                "lineName": "Yurikamome",
-                "lineLogo": "metro/U.png"
-            },
-            {
-                "lineId": "TokyoMonorail.HanedaAirport",
-                "lineName": "Tokyo Monorail",
-                "lineLogo": "monorail/MO.png"
-            },
-            {
-                "lineId": "TamaMonorail.TamaMonorail",
-                "lineName": "Tama Monorail",
-                "lineLogo": "monorail/TT.png"
+                "lineId": "Toei.Arakawa",
+                "lineName": "Tokyo Sakura Tram (Arakawa Line)",
+                "lineLogo": "tram/SA.png"
             }
         ]
     ]
