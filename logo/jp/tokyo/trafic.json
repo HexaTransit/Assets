@@ -1,0 +1,230 @@
+{
+    "companyId": "jp-tokyo",
+    "companyName": "Tokyo",
+    "city": "Tokyo",
+    "companyLogo": "tokyo.png",
+    "gtfsRTUrl": "https://mkuran.pl/gtfs/tokyo/rail_alerts.pb",
+    "shapes": "shapes.geojson",
+    "lines": [
+        [
+            {
+                "transportLogo": "assets/icons/transportMode/metro_white.png"
+            },
+            {
+                "lineId": "TokyoMetro.Ginza",
+                "lineName": "Ginza Line",
+                "lineLogo": "metro/G.png"
+            },
+            {
+                "lineId": "TokyoMetro.Marunouchi",
+                "lineName": "Marunouchi Line",
+                "lineLogo": "metro/M.png"
+            },
+            {
+                "lineId": "TokyoMetro.MarunouchiBranch",
+                "lineName": "Marunouchi Line (Branch)",
+                "lineLogo": "metro/Mb.png"
+            },
+            {
+                "lineId": "TokyoMetro.Hibiya",
+                "lineName": "Hibiya Line",
+                "lineLogo": "metro/H.png"
+            },
+            {
+                "lineId": "TokyoMetro.Tozai",
+                "lineName": "Tōzai Line",
+                "lineLogo": "metro/T.png"
+            },
+            {
+                "lineId": "TokyoMetro.Chiyoda",
+                "lineName": "Chiyoda Line",
+                "lineLogo": "metro/C.png"
+            },
+            {
+                "lineId": "TokyoMetro.Yurakucho",
+                "lineName": "Yūrakuchō Line",
+                "lineLogo": "metro/Y.png"
+            },
+            {
+                "lineId": "TokyoMetro.Hanzomon",
+                "lineName": "Hanzōmon Line",
+                "lineLogo": "metro/Z.png"
+            },
+            {
+                "lineId": "TokyoMetro.Namboku",
+                "lineName": "Namboku Line",
+                "lineLogo": "metro/N.png"
+            },
+            {
+                "lineId": "TokyoMetro.Fukutoshin",
+                "lineName": "Fukutoshin Line",
+                "lineLogo": "metro/F.png"
+            }
+        ],
+        [
+            {
+                "transportLogo": "assets/icons/transportMode/metro_white.png"
+            },
+            {
+                "lineId": "Toei.Asakusa",
+                "lineName": "Toei Asakusa Line",
+                "lineLogo": "metro/A.png"
+            },
+            {
+                "lineId": "Toei.Mita",
+                "lineName": "Toei Mita Line",
+                "lineLogo": "metro/I.png"
+            },
+            {
+                "lineId": "Toei.Shinjuku",
+                "lineName": "Toei Shinjuku Line",
+                "lineLogo": "metro/S.png"
+            },
+            {
+                "lineId": "Toei.Oedo",
+                "lineName": "Toei Ōedo Line",
+                "lineLogo": "metro/E.png"
+            },
+            {
+                "lineId": "Toei.NipporiToneri",
+                "lineName": "Nippori-Toneri Liner",
+                "lineLogo": "metro/NT.png"
+            }
+        ],
+        [
+            {
+                "transportLogo": "assets/icons/transportMode/tram_white.png"
+            },
+            {
+                "lineId": "Toei.Arakawa",
+                "lineName": "Tokyo Sakura Tram (Arakawa Line)",
+                "lineLogo": "tram/SA.png"
+            }
+        ],
+        [
+            {
+                "transportLogo": "assets/icons/transportMode/train_white.png"
+            },
+            {
+                "lineId": "JR-East.Yamanote",
+                "lineName": "JR Yamanote Line",
+                "lineLogo": "train/JY.png"
+            },
+            {
+                "lineId": "JR-East.ChuoRapid",
+                "lineName": "JR Chūō Rapid Line",
+                "lineLogo": "train/JC.png"
+            },
+            {
+                "lineId": "JR-East.ChuoSobuLocal",
+                "lineName": "JR Chūō-Sōbu Line",
+                "lineLogo": "train/JB.png"
+            },
+            {
+                "lineId": "JR-East.KeihinTohokuNegishi",
+                "lineName": "JR Keihin-Tōhoku Line",
+                "lineLogo": "train/JK.png"
+            },
+            {
+                "lineId": "JR-East.SaikyoKawagoe",
+                "lineName": "JR Saikyō Line",
+                "lineLogo": "train/JA.png"
+            },
+            {
+                "lineId": "JR-East.ShonanShinjuku",
+                "lineName": "JR Shōnan-Shinjuku Line",
+                "lineLogo": "train/JS.png"
+            },
+            {
+                "lineId": "JR-East.Yokosuka",
+                "lineName": "JR Yokosuka Line",
+                "lineLogo": "train/JO.png"
+            },
+            {
+                "lineId": "JR-East.SobuRapid",
+                "lineName": "JR Sōbu Rapid Line",
+                "lineLogo": "train/JO.png"
+            },
+            {
+                "lineId": "JR-East.Tokaido",
+                "lineName": "JR Tōkaidō Line",
+                "lineLogo": "train/JT.png"
+            },
+            {
+                "lineId": "JR-East.Utsunomiya",
+                "lineName": "JR Utsunomiya Line",
+                "lineLogo": "train/JU.png"
+            },
+            {
+                "lineId": "JR-East.Takasaki",
+                "lineName": "JR Takasaki Line",
+                "lineLogo": "train/JU.png"
+            },
+            {
+                "lineId": "JR-East.JobanRapid",
+                "lineName": "JR Jōban Rapid Line",
+                "lineLogo": "train/JJ.png"
+            },
+            {
+                "lineId": "JR-East.JobanLocal",
+                "lineName": "JR Jōban Local Line",
+                "lineLogo": "train/JL.png"
+            },
+            {
+                "lineId": "JR-East.Keiyo",
+                "lineName": "JR Keiyō Line",
+                "lineLogo": "train/JE.png"
+            },
+            {
+                "lineId": "JR-East.Musashino",
+                "lineName": "JR Musashino Line",
+                "lineLogo": "train/JM.png"
+            },
+            {
+                "lineId": "JR-East.Nambu",
+                "lineName": "JR Nambu Line",
+                "lineLogo": "train/JN.png"
+            },
+            {
+                "lineId": "JR-East.Yokohama",
+                "lineName": "JR Yokohama Line",
+                "lineLogo": "train/JH.png"
+            },
+            {
+                "lineId": "JR-East.NaritaExpress",
+                "lineName": "Narita Express (N'EX)",
+                "lineLogo": "train/NEX.png"
+            }
+        ],
+        [
+            {
+                "transportLogo": "assets/icons/transportMode/train_white.png"
+            },
+            {
+                "lineId": "TWR.Rinkai",
+                "lineName": "Rinkai Line",
+                "lineLogo": "train/R.png"
+            },
+            {
+                "lineId": "MIR.TsukubaExpress",
+                "lineName": "Tsukuba Express",
+                "lineLogo": "train/TX.png"
+            },
+            {
+                "lineId": "Yurikamome.Yurikamome",
+                "lineName": "Yurikamome",
+                "lineLogo": "metro/U.png"
+            },
+            {
+                "lineId": "TokyoMonorail.HanedaAirport",
+                "lineName": "Tokyo Monorail",
+                "lineLogo": "monorail/MO.png"
+            },
+            {
+                "lineId": "TamaMonorail.TamaMonorail",
+                "lineName": "Tama Monorail",
+                "lineLogo": "monorail/TT.png"
+            }
+        ]
+    ]
+}
