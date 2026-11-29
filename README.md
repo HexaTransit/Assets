@@ -126,7 +126,11 @@ python .github/scripts/generate_line_shapes.py --network fr-idf --source idfm
 - `--source gtfs` (default) reads `shapes.txt` of the GTFS feeds of
   `transitous.json`;
 - `--source idfm` reads the open data of Île-de-France Mobilités (the IDFM
-  GTFS has no `shapes.txt`);
+  GTFS has no `shapes.txt`). Some IDFM paths contain aberrant detours (a
+  metro 13 trip map-matched onto a neighbouring tunnel, metro 6 onto the
+  metro 1 tunnel…), so each line is redrawn from station to station using the
+  IDFM stops dataset: detours are replaced by a direct segment between close
+  stations or dropped. `--no-stops` keeps the source paths as they are;
 - `--source geojson:<URL>` reads any GeoJSON whose Features carry the line id
   in `--id-property` (and its color in `--color-property`);
 - `--line <lineId>` regenerates only that line.

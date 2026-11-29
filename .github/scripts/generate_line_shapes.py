@@ -22,6 +22,12 @@ Sources des tracés (--source) :
                   de la ligne dans la propriété --id-property (et sa couleur
                   dans --color-property).
 
+Tracés source corrigés par les arrêts (--source idfm) : certains tracés
+contiennent des détours aberrants (recalage raté sur un tunnel voisin, voies
+de service), par exemple le métro 13 entre Saint-Lazare et Miromesnil. La
+ligne est donc retracée de station en station (prune_to_stops) ; --no-stops
+garde le tracé source tel quel.
+
 Les lignes absentes de la source gardent le tracé déjà présent dans
 shapes.geojson : on peut donc compléter le fichier à la main (par exemple
 avec https://geojson.io) pour les lignes qu'aucune source ne couvre.
@@ -32,6 +38,7 @@ Exemples :
   python .github/scripts/generate_line_shapes.py --network fr-idf --source idfm --line IDFM:C01742
 """
 import argparse
+import heapq
 import csv
 import io
 import json
@@ -100,6 +107,28 @@ def trafic_lines(ndir, skip_modes=()):
     return lines
 
 
+def trafic_modes(ndir):
+    """lineId -> mode de son groupe dans trafic.json (« metro », « tram »…)."""
+    with open(os.path.join(ndir, 'trafic.json'), encoding='utf-8-sig') as f:
+        data = json.load(f)
+    modes = {}
+    for company in data if isinstance(data, list) else [data]:
+        for group in company.get('lines', []):
+            group = group if isinstance(group, list) else [group]
+            mode = _mode(group)
+            for item in group:
+                if isinstance(item, dict) and item.get('lineId'):
+                    modes.setdefault(str(item['lineId']).strip(), mode)
+    return modes
+
+
+# Distance maximale entre deux stations consécutives, par mode : au-delà,
+# un tronçon sans station est un tracé aberrant (métro 6 recalé sur le
+# tunnel du métro 1 d'Étoile à Nation). Pas de limite pour les trains
+# (sections express de plusieurs dizaines de kilomètres).
+MAX_LINK_M = {'metro': 4_000, 'tram': 5_000, 'cable': 5_000}
+
+
 # ---------------------------------------------------------------------------
 # Sources
 # ---------------------------------------------------------------------------
@@ -133,6 +162,25 @@ def from_geojson(data, wanted, id_prop, color_prop):
         found[line_id] = (color or _color(props.get(color_prop)),
                           lines + _lines_of(feature.get('geometry')))
     return found
+
+
+IDFM_STOPS_URL = ('https://data.iledefrance-mobilites.fr/api/explore/v2.1/catalog/datasets/'
+                  'arrets-lignes/exports/json')
+
+
+def idfm_stops(wanted):
+    """lineId -> [(lon, lat)] des arrêts de chaque ligne (jeu de données
+    « Arrêts et lignes associées » d'IDFM)."""
+    ids = ','.join(json.dumps(i) for i in sorted(wanted))
+    url = IDFM_STOPS_URL + '?' + urllib.parse.urlencode(
+        {'where': f'id in ({ids})', 'select': 'id,stop_lon,stop_lat'})
+    stops = defaultdict(list)
+    for row in json.loads(http_get(url)):
+        try:
+            stops[row['id']].append((float(row['stop_lon']), float(row['stop_lat'])))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return stops
 
 
 def from_idfm(wanted):
@@ -305,6 +353,155 @@ def _join(chains):
     return [chains[i] for i in sorted(alive)]
 
 
+def prune_to_stops(lines, stops, snap_m=300, join_m=25, station_m=60,
+                   max_ratio=1.6, slack_m=300, max_path_m=80_000, direct_k=2,
+                   max_link_m=None):
+    """Retrace une ligne de station en station, pour écarter les détours
+    aberrants du tracé source (recalage raté sur un tunnel voisin, voies de
+    service) : en IDF, le métro 13 partait vers l'est entre Saint-Lazare et
+    Miromesnil.
+
+    Depuis chaque station, on parcourt le tracé (plus courts chemins) en
+    s'arrêtant à la première station rencontrée dans chaque direction : ce
+    sont ses voisines, même éloignées (sections express). Le chemin vers une
+    voisine est gardé s'il est raisonnable (au plus max_ratio fois la
+    distance à vol d'oiseau, ou slack_m de plus). Sinon c'est un détour : il
+    est remplacé par un segment direct si les deux stations sont proches
+    (l'une parmi les direct_k plus proches de l'autre), et abandonné sinon.
+    Un tracé aberrant peut en effet relier deux stations lointaines sans
+    croiser d'autre station : un segment direct inventerait alors une ligne
+    qui n'existe pas. max_link_m écarte aussi les tronçons sans station trop
+    longs pour le mode (voir MAX_LINK_M).
+    Retourne des segments [[p, q], ...], ou None si rien n'est exploitable."""
+    if not lines or len(stops) < 2:
+        return None
+    kx = 111_320 * math.cos(math.radians(stops[0][1]))
+    ky = 111_320
+
+    def dist(a, b):
+        return math.hypot((a[0] - b[0]) * kx, (a[1] - b[1]) * ky)
+
+    def rnd(p):
+        return (round(p[0], DECIMALS), round(p[1], DECIMALS))
+
+    adj = defaultdict(dict)
+    for line in lines:
+        pts = [rnd(p) for p in line]
+        for a, b in zip(pts, pts[1:]):
+            if a != b:
+                adj[a][b] = adj[b][a] = dist(a, b)
+    nodes = list(adj)
+
+    def grid_of(cell, items):
+        grid = defaultdict(list)
+        for it in items:
+            grid[(int(it[0] * kx // cell), int(it[1] * ky // cell))].append(it)
+        return grid
+
+    def around(grid, cell, p):
+        cx, cy = int(p[0] * kx // cell), int(p[1] * ky // cell)
+        for i in (cx - 1, cx, cx + 1):
+            for j in (cy - 1, cy, cy + 1):
+                yield from grid.get((i, j), ())
+
+    # Les morceaux du tracé source ne partagent pas toujours exactement
+    # leurs points de jonction : on relie les points proches
+    jgrid = grid_of(join_m, nodes)
+    for n in nodes:
+        for m in around(jgrid, join_m, n):
+            if m != n and m not in adj[n]:
+                w = dist(n, m)
+                if w <= join_m:
+                    adj[n][m] = adj[m][n] = w
+
+    # Plusieurs arrêts par station (quais, sens) : regroupés à moins de 120 m
+    groups = []
+    for st in stops:
+        for gr in groups:
+            if dist(st, gr[0]) <= 120:
+                gr[1].append(st)
+                gr[0] = (sum(p[0] for p in gr[1]) / len(gr[1]),
+                         sum(p[1] for p in gr[1]) / len(gr[1]))
+                break
+        else:
+            groups.append([tuple(st), [tuple(st)]])
+    stations = [gr[0] for gr in groups]
+
+    # Nœuds de chaque station : ceux à moins de station_m (sinon le plus
+    # proche à moins de snap_m)
+    ngrid = grid_of(snap_m, nodes)
+    station_of = {}
+    station_nodes = defaultdict(list)
+    for i, st in enumerate(stations):
+        near = sorted((dist(st, n), n) for n in around(ngrid, snap_m, st))
+        near = [x for x in near if x[0] <= snap_m]
+        chosen = [n for d, n in near if d <= station_m] or [n for d, n in near[:1]]
+        for n in chosen:
+            if n not in station_of or dist(st, n) < dist(stations[station_of[n]], n):
+                station_of[n] = i
+    for n, i in station_of.items():
+        station_nodes[i].append(n)
+    if len(station_nodes) < 2:
+        return None
+    # Point d'ancrage unique par station : tous ses tronçons s'y rejoignent
+    # (sinon de petits trous entre tronçons fragmentent la ligne)
+    anchor = {i: min(ns, key=lambda n: dist(stations[i], n))
+              for i, ns in station_nodes.items()}
+    # Stations proches les unes des autres : segment direct autorisé
+    close = {
+        i: {j for _, j in sorted((dist(stations[i], stations[j]), j)
+                                 for j in station_nodes if j != i)[:direct_k]}
+        for i in station_nodes
+    }
+
+    segments = set()
+
+    def add(a, b):
+        segments.add((a, b) if a < b else (b, a))
+
+    done = set()
+    for i, starts in station_nodes.items():
+        best = {n: 0.0 for n in starts}
+        prev = {}
+        queue = [(0.0, n) for n in starts]
+        heapq.heapify(queue)
+        reached = {}
+        while queue:
+            d, u = heapq.heappop(queue)
+            if d > best.get(u, float('inf')) or d > max_path_m:
+                continue
+            j = station_of.get(u)
+            if j is not None and j != i:
+                # Première station rencontrée dans cette direction : on ne
+                # va pas plus loin
+                reached.setdefault(j, u)
+                continue
+            for v, w in adj[u].items():
+                nd = d + w
+                if nd < best.get(v, float('inf')):
+                    best[v] = nd
+                    prev[v] = u
+                    heapq.heappush(queue, (nd, v))
+        for j, end in reached.items():
+            if frozenset((i, j)) in done:
+                continue
+            done.add(frozenset((i, j)))
+            path = [end]
+            while path[-1] in prev:
+                path.append(prev[path[-1]])
+            straight = dist(stations[i], stations[j])
+            if max_link_m is not None and best[end] > max_link_m:
+                continue  # trop long pour deux stations consécutives
+            if best[end] <= max(straight * max_ratio, straight + slack_m):
+                path = [anchor[j]] + path + [anchor[i]]
+                for a, b in zip(path, path[1:]):
+                    if a != b:
+                        add(a, b)
+            elif j in close[i] or i in close[j]:
+                add(anchor[i], anchor[j])  # détour aberrant : segment direct
+    return [list(seg) for seg in segments] or None
+
+
 def _drop_redundant(paths, tol_m=15, keep_ratio=0.15):
     """Retire les morceaux qui longent un morceau plus long de la même ligne :
     le tracé source contient souvent des voies parallèles à quelques mètres
@@ -379,6 +576,8 @@ def main():
     parser.add_argument('--id-property', default='route_id')
     parser.add_argument('--color-property', default='route_color')
     parser.add_argument('--line', action='append', help='ne régénère que cette ligne (répétable)')
+    parser.add_argument('--no-stops', action='store_true',
+                        help='ne pas retracer les lignes de station en station')
     parser.add_argument('--skip-mode', action='append',
                         help='mode non tracé (répétable, défaut : bus ; "none" pour tout tracer)')
     args = parser.parse_args()
@@ -386,14 +585,18 @@ def main():
     ndir = network_dir(args.network)
     skip = set(args.skip_mode or ['bus']) - {'none'}
     lines = trafic_lines(ndir, skip)
+    modes = trafic_modes(ndir)
     wanted = set(args.line or lines)
     unknown = wanted - set(lines)
     if unknown:
         sys.exit(f'lignes absentes de trafic.json (ou d’un mode exclu) : {sorted(unknown)}')
 
     print(f'{args.network} : {len(wanted)} ligne(s), source {args.source}', file=sys.stderr)
+    stops = {}
     if args.source == 'idfm':
         found = from_idfm(wanted)
+        if not args.no_stops:
+            stops = idfm_stops(wanted)
     elif args.source == 'gtfs':
         found = from_gtfs(ndir, wanted)
     elif args.source.startswith('geojson:'):
@@ -418,6 +621,9 @@ def main():
             old_color = existing.get(line_id, {}).get('properties', {}).get('color')
             if color or old_color:
                 props['color'] = color or old_color
+            if stops.get(line_id):
+                geom = prune_to_stops(geom, stops[line_id],
+                                      max_link_m=MAX_LINK_M.get(modes.get(line_id))) or geom
             features.append({'type': 'Feature', 'properties': props,
                              'geometry': {'type': 'MultiLineString', 'coordinates': clean(geom)}})
         elif line_id in existing:
