@@ -15,18 +15,25 @@ celui de l'icône de son groupe (`assets/icons/transportMode/<mode>_white.png`).
 
 Sources des tracés (--source) :
   gtfs (défaut)   les `shapes.txt` des GTFS déclarés dans transitous.json ;
-  idfm            le jeu de données ouvert « Tracés des lignes de transport
-                  en commun » d'Île-de-France Mobilités (le GTFS d'IDFM n'a
-                  pas de shapes.txt) ;
+  idfm            les données ouvertes d'Île-de-France Mobilités (le GTFS
+                  d'IDFM n'a pas de shapes.txt) : les voies du « réseau de
+                  transport ferré » (métro, RER, train, tram, câble), et à
+                  défaut les « Tracés des lignes de transport en commun » ;
   geojson:<URL>   n'importe quel GeoJSON dont les Features portent l'identifiant
                   de la ligne dans la propriété --id-property (et sa couleur
                   dans --color-property).
 
-Tracés source corrigés par les arrêts (--source idfm) : certains tracés
-contiennent des détours aberrants (recalage raté sur un tunnel voisin, voies
-de service), par exemple le métro 13 entre Saint-Lazare et Miromesnil. La
-ligne est donc retracée de station en station (prune_to_stops) ; --no-stops
-garde le tracé source tel quel.
+Pourquoi les voies plutôt que les tracés des lignes (--source idfm) : le
+tracé d'une ligne y est un seul MultiLineString qui mêle, sans les
+distinguer, les itinéraires des bus de remplacement et des déviations de
+travaux (métro 13 par le boulevard Haussmann, boucles autour des pâtés de
+maisons à Invalides et Montparnasse, métro 6 par le centre…). Le réseau
+ferré ne contient que l'infrastructure, segment par segment, rattachée à sa
+ligne (idrefligc) : aucun bus. Les segments pas encore en service
+(date_mes future) sont écartés.
+Pour une ligne absente du réseau ferré, le tracé de secours est retracé de
+station en station (prune_to_stops) pour écarter ces détours ; --no-stops le
+garde tel quel.
 
 Les lignes absentes de la source gardent le tracé déjà présent dans
 shapes.geojson : on peut donc compléter le fichier à la main (par exemple
@@ -45,6 +52,7 @@ import json
 import math
 import os
 import sys
+import time
 import urllib.parse
 import urllib.request
 import zipfile
@@ -183,11 +191,42 @@ def idfm_stops(wanted):
     return stops
 
 
+IDFM_RAIL_URL = ('https://data.iledefrance-mobilites.fr/api/explore/v2.1/catalog/datasets/'
+                 'traces-du-reseau-ferre-idf/exports/geojson')
+
+
 def from_idfm(wanted):
+    """Tracés des « Tracés des lignes de transport en commun » (avec les
+    itinéraires de bus de remplacement mêlés : voir l'en-tête)."""
     # Filtré côté serveur : on ne télécharge que les lignes de trafic.json
     ids = ','.join(json.dumps(i) for i in sorted(wanted))
     url = IDFM_URL + '?' + urllib.parse.urlencode({'where': f'route_id in ({ids})'})
     return from_geojson(json.loads(http_get(url)), wanted, 'route_id', 'route_color')
+
+
+def from_idfm_rail(wanted):
+    """Voies du réseau ferré d'IDF (infrastructure seule), par lineId.
+    Le jeu identifie les lignes sans le préfixe « IDFM: » (idrefligc)."""
+    prefix = 'IDFM:'
+    short = {i[len(prefix):]: i for i in wanted if i.startswith(prefix)}
+    if not short:
+        return {}
+    ids = ','.join(json.dumps(i) for i in sorted(short))
+    url = IDFM_RAIL_URL + '?' + urllib.parse.urlencode({'where': f'idrefligc in ({ids})'})
+    today = time.strftime('%Y-%m-%d')
+    found = {}
+    for feature in json.loads(http_get(url)).get('features', []):
+        props = feature.get('properties') or {}
+        line_id = short.get(str(props.get('idrefligc') or ''))
+        if line_id is None:
+            continue
+        # Segment pas encore mis en service (prolongement en travaux)
+        if str(props.get('date_mes') or '')[:10] > today:
+            continue
+        color, lines = found.get(line_id, (None, []))
+        found[line_id] = (color or _color(props.get('colourweb_hexa')),
+                          lines + _lines_of(feature.get('geometry')))
+    return found
 
 
 def _read_csv(z, name):
@@ -594,9 +633,21 @@ def main():
     print(f'{args.network} : {len(wanted)} ligne(s), source {args.source}', file=sys.stderr)
     stops = {}
     if args.source == 'idfm':
-        found = from_idfm(wanted)
-        if not args.no_stops:
-            stops = idfm_stops(wanted)
+        rail = from_idfm_rail(wanted)
+        # Couleurs (et secours) : les tracés des lignes
+        traces = from_idfm(wanted)
+        found = {}
+        for line_id in wanted:
+            if line_id in rail:
+                color = (traces.get(line_id) or (None,))[0] or rail[line_id][0]
+                found[line_id] = (color, rail[line_id][1])
+            elif line_id in traces:
+                found[line_id] = traces[line_id]
+        fallback = set(traces) - set(rail)
+        print(f'  réseau ferré : {len(rail)} ligne(s) ; tracés de secours : {len(fallback)}',
+              file=sys.stderr)
+        if not args.no_stops and fallback:
+            stops = idfm_stops(fallback)
     elif args.source == 'gtfs':
         found = from_gtfs(ndir, wanted)
     elif args.source.startswith('geojson:'):
