@@ -17,6 +17,9 @@ jobs:
       - name: Run syntax checks
         run: python .github/scripts/check_syntax.py
 
+      - name: Check repository layout (logo/<country>/<network>/)
+        run: python .github/scripts/check_layout.py
+
       - name: Check logo paths existence
         run: python .github/scripts/check_logo_path_existence.py
 

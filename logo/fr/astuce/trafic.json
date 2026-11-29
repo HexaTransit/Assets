@@ -1,6 +1,6 @@
 {
   "companyId": "fr-astuce",
-  "companyLogo": "https://hexatransit.fr/assets/logo/fr-astuce/astuce.png",
+  "companyLogo": "astuce.png",
   "gtfsRTUrl": "https://gtfs.flocaseih.me/service_alerts.pb",
   "lines": [
     [
@@ -10,7 +10,7 @@
       {
         "lineId": "TCAR:90",
         "lineName": "Métro",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/metro/M.png"
+        "lineLogo": "metro/M.png"
       }
     ],
     [
@@ -20,7 +20,7 @@
       {
         "lineId": "TCAR:99",
         "lineName": "Navette fluviale Calypso",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/ferry/Calypso.png"
+        "lineLogo": "ferry/Calypso.png"
       }
     ],
     [
@@ -30,27 +30,27 @@
       {
         "lineId": "TCAR:91",
         "lineName": "TEOR T1",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/T1.png"
+        "lineLogo": "bus/T1.png"
       },
       {
         "lineId": "TCAR:92",
         "lineName": "TEOR T2",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/T2.png"
+        "lineLogo": "bus/T2.png"
       },
       {
         "lineId": "TCAR:93",
         "lineName": "TEOR T3",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/T3.png"
+        "lineLogo": "bus/T3.png"
       },
       {
         "lineId": "TCAR:94",
         "lineName": "TEOR T4",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/T4.png"
+        "lineLogo": "bus/T4.png"
       },
       {
         "lineId": "TCAR:95",
         "lineName": "TEOR T5",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/T5.png"
+        "lineLogo": "bus/T5.png"
       }
     ],
     [
@@ -60,47 +60,47 @@
       {
         "lineId": "TCAR:01",
         "lineName": "FAST 1",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/F1.png"
+        "lineLogo": "bus/F1.png"
       },
       {
         "lineId": "TCAR:02",
         "lineName": "FAST 2",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/F2.png"
+        "lineLogo": "bus/F2.png"
       },
       {
         "lineId": "TCAR:03",
         "lineName": "FAST 3",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/F3.png"
+        "lineLogo": "bus/F3.png"
       },
       {
         "lineId": "TCAR:04",
         "lineName": "FAST 4",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/F4.png"
+        "lineLogo": "bus/F4.png"
       },
       {
         "lineId": "TCAR:05",
         "lineName": "FAST 5",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/F5.png"
+        "lineLogo": "bus/F5.png"
       },
       {
         "lineId": "TCAR:06",
         "lineName": "FAST 6",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/F6.png"
+        "lineLogo": "bus/F6.png"
       },
       {
         "lineId": "TCAR:07",
         "lineName": "FAST 7",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/F7.png"
+        "lineLogo": "bus/F7.png"
       },
       {
         "lineId": "TCAR:08",
         "lineName": "FAST 8",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/F8.png"
+        "lineLogo": "bus/F8.png"
       },
       {
         "lineId": "TAE:F9",
         "lineName": "FAST 9",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/F9.png"
+        "lineLogo": "bus/F9.png"
       }
     ],
     [
@@ -110,7 +110,7 @@
       {
         "lineId": "TCAR:98",
         "lineName": "Noctambus",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/Noctambus.png"
+        "lineLogo": "bus/Noctambus.png"
       }
     ],
     [
@@ -120,107 +120,107 @@
       {
         "lineId": "TCAR:10",
         "lineName": "Bus 10",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/10.png"
+        "lineLogo": "bus/10.png"
       },
       {
         "lineId": "TCAR:11",
         "lineName": "Bus 11",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/11.png"
+        "lineLogo": "bus/11.png"
       },
       {
         "lineId": "TCAR:13",
         "lineName": "Bus 13",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/13.png"
+        "lineLogo": "bus/13.png"
       },
       {
         "lineId": "TCAR:14",
         "lineName": "Bus 14",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/14.png"
+        "lineLogo": "bus/14.png"
       },
       {
         "lineId": "TCAR:15",
         "lineName": "Bus 15",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/15.png"
+        "lineLogo": "bus/15.png"
       },
       {
         "lineId": "TCAR:20",
         "lineName": "Bus 20",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/20.png"
+        "lineLogo": "bus/20.png"
       },
       {
         "lineId": "TCAR:22",
         "lineName": "Bus 22",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/22.png"
+        "lineLogo": "bus/22.png"
       },
       {
         "lineId": "TNI:26",
         "lineName": "Bus 26",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/26.png"
+        "lineLogo": "bus/26.png"
       },
       {
         "lineId": "TCAR:27",
         "lineName": "Bus 27",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/27.png"
+        "lineLogo": "bus/27.png"
       },
       {
         "lineId": "TCAR:28",
         "lineName": "Bus 28",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/28.png"
+        "lineLogo": "bus/28.png"
       },
       {
         "lineId": "TCAR:33",
         "lineName": "Bus 33",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/33.png"
+        "lineLogo": "bus/33.png"
       },
       {
         "lineId": "TCAR:35",
         "lineName": "Bus 35",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/35.png"
+        "lineLogo": "bus/35.png"
       },
       {
         "lineId": "TCAR:36",
         "lineName": "Bus 36",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/36.png"
+        "lineLogo": "bus/36.png"
       },
       {
         "lineId": "TCAR:37",
         "lineName": "Bus 37",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/37.png"
+        "lineLogo": "bus/37.png"
       },
       {
         "lineId": "TCAR:38",
         "lineName": "Bus 38",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/38.png"
+        "lineLogo": "bus/38.png"
       },
       {
         "lineId": "TCAR:41",
         "lineName": "Bus 41",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/41.png"
+        "lineLogo": "bus/41.png"
       },
       {
         "lineId": "TCAR:42",
         "lineName": "Bus 42",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/42.png"
+        "lineLogo": "bus/42.png"
       },
       {
         "lineId": "TCAR:43",
         "lineName": "Bus 43",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/43.png"
+        "lineLogo": "bus/43.png"
       },
       {
         "lineId": "TCAR:44",
         "lineName": "Bus 44",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/44.png"
+        "lineLogo": "bus/44.png"
       },
       {
         "lineId": "TCAR:529",
         "lineName": "Bus 529",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/529.png"
+        "lineLogo": "bus/529.png"
       },
       {
         "lineId": "TNI:530",
         "lineName": "Bus 530",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/530.png"
+        "lineLogo": "bus/530.png"
       }
     ],
     [
@@ -230,42 +230,42 @@
       {
         "lineId": "TAE:A",
         "lineName": "Bus A",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/A.png"
+        "lineLogo": "bus/A.png"
       },
       {
         "lineId": "TAE:B",
         "lineName": "Bus B",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/B.png"
+        "lineLogo": "bus/B.png"
       },
       {
         "lineId": "TAE:C",
         "lineName": "Bus C",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/C.png"
+        "lineLogo": "bus/C.png"
       },
       {
         "lineId": "TAE:D1",
         "lineName": "Bus D1",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/D1.png"
+        "lineLogo": "bus/D1.png"
       },
       {
         "lineId": "TAE:D2",
         "lineName": "Bus D2",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/D2.png"
+        "lineLogo": "bus/D2.png"
       },
       {
         "lineId": "TAE:F",
         "lineName": "Bus F",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/F.png"
+        "lineLogo": "bus/F.png"
       },
       {
         "lineId": "TAE:G",
         "lineName": "Bus G",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/G.png"
+        "lineLogo": "bus/G.png"
       },
       {
         "lineId": "TAE:I",
         "lineName": "Bus I",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/I.png"
+        "lineLogo": "bus/I.png"
       }
     ],
     [
@@ -275,37 +275,37 @@
       {
         "lineId": "TCAR:60",
         "lineName": "Transport à la Demande Astucepro",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/Astucepro.png"
+        "lineLogo": "bus/Astucepro.png"
       },
       {
         "lineId": "TCAR:45",
         "lineName": "Filo'r Flexo Zone 2",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/filor.png"
+        "lineLogo": "bus/filor.png"
       },
       {
         "lineId": "TCAR:46",
         "lineName": "Filo'r Flexo Zone 2",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/filor.png"
+        "lineLogo": "bus/filor.png"
       },
       {
         "lineId": "TCAR:47",
         "lineName": "Filo'r Flexo Zone 3",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/filor.png"
+        "lineLogo": "bus/filor.png"
       },
       {
         "lineId": "TCAR:48",
         "lineName": "Filo'r Flexo Zone 3",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/filor.png"
+        "lineLogo": "bus/filor.png"
       },
       {
         "lineId": "TCAR:49",
         "lineName": "Filo'r Flexo Zone 4",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/filor.png"
+        "lineLogo": "bus/filor.png"
       },
       {
         "lineId": "TCAR:50",
         "lineName": "Filo'r Flexo Zone 5",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/filor.png"
+        "lineLogo": "bus/filor.png"
       }
     ],
     [
@@ -315,32 +315,32 @@
       {
         "lineId": "TAE:101",
         "lineName": "Scolaire 101",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/101.png"
+        "lineLogo": "bus/101.png"
       },
       {
         "lineId": "TAE:102",
         "lineName": "Scolaire 102",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/102.png"
+        "lineLogo": "bus/102.png"
       },
       {
         "lineId": "TAE:103",
         "lineName": "Scolaire 103",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/103.png"
+        "lineLogo": "bus/103.png"
       },
       {
         "lineId": "TAE:104",
         "lineName": "Scolaire 104",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/104.png"
+        "lineLogo": "bus/104.png"
       },
       {
         "lineId": "TAE:106",
         "lineName": "Scolaire 106",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/106.png"
+        "lineLogo": "bus/106.png"
       },
       {
         "lineId": "TAE:311",
         "lineName": "Scolaire 311",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/311.png"
+        "lineLogo": "bus/311.png"
       }
     ],
     [
@@ -350,107 +350,107 @@
       {
         "lineId": "TCAR:201",
         "lineName": "Scolaire 201",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/201.png"
+        "lineLogo": "bus/201.png"
       },
       {
         "lineId": "TCAR:202",
         "lineName": "Scolaire 202",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/202.png"
+        "lineLogo": "bus/202.png"
       },
       {
         "lineId": "TCAR:203",
         "lineName": "Scolaire 203",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/203.png"
+        "lineLogo": "bus/203.png"
       },
       {
         "lineId": "TCAR:204",
         "lineName": "Scolaire 204",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/204.png"
+        "lineLogo": "bus/204.png"
       },
       {
         "lineId": "TCAR:205",
         "lineName": "Scolaire 205",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/205.png"
+        "lineLogo": "bus/205.png"
       },
       {
         "lineId": "TCAR:206",
         "lineName": "Scolaire 206",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/206.png"
+        "lineLogo": "bus/206.png"
       },
       {
         "lineId": "TCAR:207",
         "lineName": "Scolaire 207",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/207.png"
+        "lineLogo": "bus/207.png"
       },
       {
         "lineId": "TCAR:208",
         "lineName": "Scolaire 208",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/208.png"
+        "lineLogo": "bus/208.png"
       },
       {
         "lineId": "TCAR:210",
         "lineName": "Scolaire 210",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/210.png"
+        "lineLogo": "bus/210.png"
       },
       {
         "lineId": "TCAR:211",
         "lineName": "Scolaire 211",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/211.png"
+        "lineLogo": "bus/211.png"
       },
       {
         "lineId": "TCAR:212",
         "lineName": "Scolaire 212",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/212.png"
+        "lineLogo": "bus/212.png"
       },
       {
         "lineId": "TCAR:213",
         "lineName": "Scolaire 213",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/213.png"
+        "lineLogo": "bus/213.png"
       },
       {
         "lineId": "TCAR:214",
         "lineName": "Scolaire 214",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/214.png"
+        "lineLogo": "bus/214.png"
       },
       {
         "lineId": "TCAR:220",
         "lineName": "Scolaire 220",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/220.png"
+        "lineLogo": "bus/220.png"
       },
       {
         "lineId": "TCAR:221",
         "lineName": "Scolaire 221",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/221.png"
+        "lineLogo": "bus/221.png"
       },
       {
         "lineId": "TCAR:222",
         "lineName": "Scolaire 222",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/222.png"
+        "lineLogo": "bus/222.png"
       },
       {
         "lineId": "TCAR:224",
         "lineName": "Scolaire 224",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/224.png"
+        "lineLogo": "bus/224.png"
       },
       {
         "lineId": "TCAR:225",
         "lineName": "Scolaire 225",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/225.png"
+        "lineLogo": "bus/225.png"
       },
       {
         "lineId": "TCAR:227",
         "lineName": "Scolaire 227",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/227.png"
+        "lineLogo": "bus/227.png"
       },
       {
         "lineId": "TCAR:228",
         "lineName": "Scolaire 228",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/228.png"
+        "lineLogo": "bus/228.png"
       },
       {
         "lineId": "TCAR:229",
         "lineName": "Scolaire 229",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/229.png"
+        "lineLogo": "bus/229.png"
       }
     ],
     [
@@ -460,142 +460,142 @@
       {
         "lineId": "TCAR:300",
         "lineName": "Scolaire 300",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/300.png"
+        "lineLogo": "bus/300.png"
       },
       {
         "lineId": "TCAR:301",
         "lineName": "Scolaire 301",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/301.png"
+        "lineLogo": "bus/301.png"
       },
       {
         "lineId": "TCAR:302",
         "lineName": "Scolaire 302",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/302.png"
+        "lineLogo": "bus/302.png"
       },
       {
         "lineId": "TCAR:303",
         "lineName": "Scolaire 303",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/303.png"
+        "lineLogo": "bus/303.png"
       },
       {
         "lineId": "TCAR:305",
         "lineName": "Scolaire 305",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/305.png"
+        "lineLogo": "bus/305.png"
       },
       {
         "lineId": "TCAR:310",
         "lineName": "Scolaire 310",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/310.png"
+        "lineLogo": "bus/310.png"
       },
       {
         "lineId": "TCAR:311",
         "lineName": "Scolaire 311",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/311.png"
+        "lineLogo": "bus/311.png"
       },
       {
         "lineId": "TCAR:313",
         "lineName": "Scolaire 313",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/313.png"
+        "lineLogo": "bus/313.png"
       },
       {
         "lineId": "TCAR:314",
         "lineName": "Scolaire 314",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/314.png"
+        "lineLogo": "bus/314.png"
       },
       {
         "lineId": "TCAR:315",
         "lineName": "Scolaire 315",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/315.png"
+        "lineLogo": "bus/315.png"
       },
       {
         "lineId": "TCAR:322",
         "lineName": "Scolaire 322",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/322.png"
+        "lineLogo": "bus/322.png"
       },
       {
         "lineId": "TCAR:330",
         "lineName": "Scolaire 330",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/330.png"
+        "lineLogo": "bus/330.png"
       },
       {
         "lineId": "TCAR:331",
         "lineName": "Scolaire 331",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/331.png"
+        "lineLogo": "bus/331.png"
       },
       {
         "lineId": "TCAR:332",
         "lineName": "Scolaire 332",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/332.png"
+        "lineLogo": "bus/332.png"
       },
       {
         "lineId": "TCAR:333",
         "lineName": "Scolaire 333",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/333.png"
+        "lineLogo": "bus/333.png"
       },
       {
         "lineId": "TCAR:334",
         "lineName": "Scolaire 334",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/334.png"
+        "lineLogo": "bus/334.png"
       },
       {
         "lineId": "TCAR:335",
         "lineName": "Scolaire 335",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/335.png"
+        "lineLogo": "bus/335.png"
       },
       {
         "lineId": "TCAR:336",
         "lineName": "Scolaire 336",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/336.png"
+        "lineLogo": "bus/336.png"
       },
       {
         "lineId": "TCAR:340",
         "lineName": "Scolaire 340",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/340.png"
+        "lineLogo": "bus/340.png"
       },
       {
         "lineId": "TCAR:341",
         "lineName": "Scolaire 341",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/341.png"
+        "lineLogo": "bus/341.png"
       },
       {
         "lineId": "TCAR:342",
         "lineName": "Scolaire 342",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/342.png"
+        "lineLogo": "bus/342.png"
       },
       {
         "lineId": "TCAR:343",
         "lineName": "Scolaire 343",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/343.png"
+        "lineLogo": "bus/343.png"
       },
       {
         "lineId": "TCAR:350",
         "lineName": "Scolaire 350",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/350.png"
+        "lineLogo": "bus/350.png"
       },
       {
         "lineId": "TCAR:351",
         "lineName": "Scolaire 351",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/351.png"
+        "lineLogo": "bus/351.png"
       },
       {
         "lineId": "TCAR:360",
         "lineName": "Scolaire 360",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/360.png"
+        "lineLogo": "bus/360.png"
       },
       {
         "lineId": "TCAR:361",
         "lineName": "Scolaire 361",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/361.png"
+        "lineLogo": "bus/361.png"
       },
       {
         "lineId": "TCAR:363",
         "lineName": "Scolaire 363",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/363.png"
+        "lineLogo": "bus/363.png"
       },
       {
         "lineId": "TCAR:364",
         "lineName": "Scolaire 364",
-        "lineLogo": "https://hexatransit.fr/assets/logo/fr-astuce/bus/364.png"
+        "lineLogo": "bus/364.png"
       }
     ]
   ]

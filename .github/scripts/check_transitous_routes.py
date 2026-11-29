@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Vérifie que les identifiants de lignes des fichiers `lines_picto.csv`
 (`line_id`) et `trafic.json` (`lineId`) existent dans les flux Transitous
-déclarés par chaque réseau (`logo/<réseau>/transitous.json`).
+déclarés par chaque réseau (`logo/<pays>/<réseau>/transitous.json`).
 
 Les identifiants Transitous sont de la forme `<flux>_<route_id GTFS>`, où
 `<flux>` vaut `fr-` + le nom de la source dans
@@ -133,13 +133,25 @@ def fix_trafic_json(json_path, replacements):
         f.write(text)
 
 
+def network_folders(logo_dir):
+    """(identifiant « <pays>-<dossier> », dossier) de chaque réseau de
+    logo/<pays>/<dossier>/."""
+    for country in sorted(os.listdir(logo_dir)):
+        cdir = os.path.join(logo_dir, country)
+        if not os.path.isdir(cdir):
+            continue
+        for folder in sorted(os.listdir(cdir)):
+            path = os.path.join(cdir, folder)
+            if os.path.isdir(path):
+                yield f'{country}-{folder}', path
+
+
 def read_networks(logo_dir, only):
     """réseau -> (flux, [(fichier, lignes, fonction de correction)])"""
     networks = {}
-    for net in sorted(os.listdir(logo_dir)):
+    for net, folder in network_folders(logo_dir):
         if only and net not in only:
             continue
-        folder = os.path.join(logo_dir, net)
         sources = []
         for filename, reader, fixer in (
             ('lines_picto.csv', read_csv_lines, fix_csv),

@@ -12,8 +12,7 @@
     },
     "companyLogo": {
       "type": "string",
-      "format": "uri",
-      "description": "URL to the company logo (absolute URL)."
+      "description": "Company logo: path relative to the network folder (e.g. 'idfm.png'), or absolute URL."
     },
     "gtfsRTUrl": {
       "type": ["string", "null"],
@@ -49,7 +48,7 @@
                 "lineName": { "type": "string", "description": "Human-readable line name (e.g. 'Métro 1')." },
                 "lineLogo": {
                   "oneOf": [
-                    { "type": "string", "format": "uri", "description": "URL to the line logo image." },
+                    { "type": "string", "description": "Line logo: path relative to the network folder (e.g. 'metro/1.png'), or absolute URL." },
                     {
                       "type": "object",
                       "description": "Alternative: specify a colour-based logo as an object with required colour fields.",
@@ -63,7 +62,7 @@
                     }
                   ]
                 },
-                "lineLogoDark": { "type": ["string","null"], "format": "uri", "description": "Optional dark-mode logo URL.", "default": null },
+                "lineLogoDark": { "type": ["string","null"], "description": "Optional dark-mode logo: path relative to the network folder, or absolute URL.", "default": null },
                 "isDisabled": { "type": "boolean", "description": "Optional flag to mark a line as disabled." },
                 "companyId": {
                   "type": "string",
@@ -80,17 +79,17 @@
   "examples": [
     {
       "companyId": "fr-idf",
-      "companyLogo": "https://hexatransit.fr/assets/logo/fr-idf/idfm.png",
+      "companyLogo": "idfm.png",
       "gtfsRTUrl": "http://gtfsidfm.example/gtfs-rt-alerts",
       "lines": [
         [
           { "transportLogo": "assets/icons/transportMode/metro_white.png" },
-          { "lineId": "IDFM:C01371", "lineName": "Métro 1", "lineLogo": "https://.../metro_1.png" },
-          { "lineId": "", "lineName": "Métro 15", "lineLogo": "https://.../metro_15.png", "isDisabled": true }
+          { "lineId": "IDFM:C01371", "lineName": "Métro 1", "lineLogo": "metro/1.png" },
+          { "lineId": "", "lineName": "Métro 15", "lineLogo": "metro/15.png", "isDisabled": true }
         ],
         [
           { "transportLogo": "assets/icons/transportMode/tram_white.png" },
-          { "lineId": "IDFM:C01389", "lineName": "Tramway T1", "lineLogo": "https://.../tram_1.png", "lineLogoDark": "https://.../tram_1_dark.png" }
+          { "lineId": "IDFM:C01389", "lineName": "Tramway T1", "lineLogo": "tram/T1.png", "lineLogoDark": "tram/T1_dark.png" }
         ]
       ]
     }

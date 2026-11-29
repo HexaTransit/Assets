@@ -6,10 +6,55 @@ This repository contains graphic assets and data for HexaTransit.
 
 ### Repository Structure
 
-- `lines_picto.csv`: CSV file listing line pictograms.
-- `trafic.json`: Traffic data.
-- `logo/`: Folders containing logos by network and mode (e.g., `fr-idf/metro/`, `fr-star/bus/`, etc.).
-- `logo/<network>/transitous.json`: Transitous feeds publishing this network's lines.
+Networks are grouped by country:
+
+```
+logo/
+├── fr/                      ← country (ISO 3166-1 code, lowercase)
+│   ├── country.json         ← country name per language
+│   ├── idf/                 ← network "fr-idf" (= <country>-<folder>)
+│   │   ├── lines_picto.csv  ← line pictograms
+│   │   ├── trafic.json      ← service alerts configuration
+│   │   ├── transitous.json  ← Transitous feeds of the network
+│   │   ├── idfm.png
+│   │   └── metro/, rer/, bus/…
+│   └── star/                ← network "fr-star"
+└── de/                      ← another country, same layout
+```
+
+- The network id is `<country>-<folder>` (e.g. `fr-idf`). It must be the
+  `agency_id` of `lines_picto.csv` and the `companyId` of `trafic.json`.
+- `lines_picto.php` and `trafic.php` merge the files of every network.
+  `trafic.php` also adds `country`, `countryName` and `countryFlag` to each
+  network, so the app can group networks by country.
+
+### Logo paths
+
+In `lines_picto.csv` (`logoPath`) and `trafic.json` (`companyLogo`,
+`lineLogo`, `lineLogoDark`), give logos **relative to the network folder**:
+
+```
+fr-star;7-1001;A;metro/A.png;SUBWAY;1;0
+```
+
+The PHP scripts publish them as full URLs
+(`https://hexatransit.fr/assets/logo/fr/star/metro/A.png`), so a folder can
+be moved without rewriting its files. Paths relative to the repository
+(`/logo/fr/star/metro/A.png`) and full URLs are also accepted.
+
+### Adding a country
+
+1. Create `logo/<code>/country.json`:
+   ```json
+   {
+     "code": "de",
+     "flag": "DE",
+     "name": { "fr": "Allemagne", "en": "Germany", "de": "Deutschland" }
+   }
+   ```
+2. Add each network in `logo/<code>/<network>/`, with the layout above.
+
+`python .github/scripts/check_layout.py` checks the layout (also run by CI).
 
 ### Transitous feeds
 
@@ -21,8 +66,10 @@ feeds in `transitous.json`:
 { "feeds": ["fr-reseau-urbain-STAR"] }
 ```
 
-A feed id is `fr-` followed by the source `name` in
-[transitous/feeds/fr.json](https://github.com/public-transport/transitous/blob/main/feeds/fr.json).
+A feed id is the country code followed by the source `name` in the
+Transitous feed list of the country, e.g.
+[transitous/feeds/fr.json](https://github.com/public-transport/transitous/blob/main/feeds/fr.json)
+or [de.json](https://github.com/public-transport/transitous/blob/main/feeds/de.json).
 `lines_picto.php` then publishes each `line_id` once per feed, as
 `<feed>_<line_id>`. The `line_id` in `lines_picto.csv` and the `lineId` in
 `trafic.json` must be `route_id`s of the feed's GTFS. To check (and fix unambiguous mismatches):
@@ -42,7 +89,7 @@ python .github/scripts/check_transitous_routes.py --network fr-star --fix
    ```
 
 3. **Add or modify** the necessary files, following the structure:
-   - Place new logos in the correct subfolder (`logo/<network>/<mode>/`).
+   - Place new logos in the correct subfolder (`logo/<country>/<network>/<mode>/`).
    - Update `lines_picto.csv` or `trafic.json` if needed.
 
 4. **Respect the file formats**
@@ -61,7 +108,7 @@ python .github/scripts/check_transitous_routes.py --network fr-star --fix
 ```
 ### Add logos for Rennes Metro Line 5
 
-- Added SVG files in `logo/fr-star/metro/`
+- Added SVG files in `logo/fr/star/metro/`
 - Updated `lines_picto.csv` to include line 5
 - No existing files deleted
 ```

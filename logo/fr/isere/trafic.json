@@ -1,6 +1,6 @@
 {
     "companyId": "fr-isere",
-    "companyLogo": "https://hexatransit.fr/assets/logo/fr-isere/aura-38.png",
+    "companyLogo": "aura-38.png",
     "gtfsRTUrl": "https://www.itinisere.fr/ftp/gtfsrt/GtfsRT.Disruptions.CG38.pb",
     "lines": [
         [
@@ -10,27 +10,27 @@
             {
                 "lineId": "ISERE:Line:1003648:LOC",
                 "lineName": "X04",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/X04.png"
+                "lineLogo": "bus/X04.png"
             },
             {
                 "lineId": "ISERE:Line:1003649:LOC",
                 "lineName": "X05",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/X05.png"
+                "lineLogo": "bus/X05.png"
             },
             {
                 "lineId": "ISERE:Line:1003650:LOC",
                 "lineName": "X06",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/X06.png"
+                "lineLogo": "bus/X06.png"
             },
             {
                 "lineId": "ISERE:Line:1003651:LOC",
                 "lineName": "X07",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/X07.png"
+                "lineLogo": "bus/X07.png"
             },
             {
                 "lineId": "ISERE:Line:1003652:LOC",
                 "lineName": "X08",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/X08.png"
+                "lineLogo": "bus/X08.png"
             }
         ],
         [
@@ -40,257 +40,257 @@
             {
                 "lineId": "ISERE:Line:1003580:LOC",
                 "lineName": "T10",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T10.png"
+                "lineLogo": "bus/T10.png"
             },
             {
                 "lineId": "ISERE:Line:1003581:LOC",
                 "lineName": "T11",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T11.png"
+                "lineLogo": "bus/T11.png"
             },
             {
                 "lineId": "ISERE:Line:1003582:LOC",
                 "lineName": "T12",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T12.png"
+                "lineLogo": "bus/T12.png"
             },
             {
                 "lineId": "ISERE:Line:1003583:LOC",
                 "lineName": "T13",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T13.png"
+                "lineLogo": "bus/T13.png"
             },
             {
                 "lineId": "ISERE:Line:1003584:LOC",
                 "lineName": "T14",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T14.png"
+                "lineLogo": "bus/T14.png"
             },
             {
                 "lineId": "ISERE:Line:1003585:LOC",
                 "lineName": "T15",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T15.png"
+                "lineLogo": "bus/T15.png"
             },
             {
                 "lineId": "ISERE:Line:1003586:LOC",
                 "lineName": "T16",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T16.png"
+                "lineLogo": "bus/T16.png"
             },
             {
                 "lineId": "ISERE:Line:1003587:LOC",
                 "lineName": "T17",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T17.png"
+                "lineLogo": "bus/T17.png"
             },
             {
                 "lineId": "ISERE:Line:1003588:LOC",
                 "lineName": "T18",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T18.png"
+                "lineLogo": "bus/T18.png"
             },
             {
                 "lineId": "ISERE:Line:1003589:LOC",
                 "lineName": "T20",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T20.png"
+                "lineLogo": "bus/T20.png"
             },
             {
                 "lineId": "ISERE:Line:1003590:LOC",
                 "lineName": "T21",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T21.png"
+                "lineLogo": "bus/T21.png"
             },
             {
                 "lineId": "ISERE:Line:1003591:LOC",
                 "lineName": "T22",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T22.png"
+                "lineLogo": "bus/T22.png"
             },
             {
                 "lineId": "ISERE:Line:1003592:LOC",
                 "lineName": "T23",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T23.png"
+                "lineLogo": "bus/T23.png"
             },
             {
                 "lineId": "ISERE:Line:1003593:LOC",
                 "lineName": "T24",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T24.png"
+                "lineLogo": "bus/T24.png"
             },
             {
                 "lineId": "ISERE:Line:1003595:LOC",
                 "lineName": "T30",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T30.png"
+                "lineLogo": "bus/T30.png"
             },
             {
                 "lineId": "ISERE:Line:1003596:LOC",
                 "lineName": "T31",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T31.png"
+                "lineLogo": "bus/T31.png"
             },
             {
                 "lineId": "ISERE:Line:1003597:LOC",
                 "lineName": "T32",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T32.png"
+                "lineLogo": "bus/T32.png"
             },
             {
                 "lineId": "ISERE:Line:1003598:LOC",
                 "lineName": "T33",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T33.png"
+                "lineLogo": "bus/T33.png"
             },
             {
                 "lineId": "ISERE:Line:1003599:LOC",
                 "lineName": "T34",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T34.png"
+                "lineLogo": "bus/T34.png"
             },
             {
                 "lineId": "ISERE:Line:1003600:LOC",
                 "lineName": "T35",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T35.png"
+                "lineLogo": "bus/T35.png"
             },
             {
                 "lineId": "ISERE:Line:1003601:LOC",
                 "lineName": "T36",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T36.png"
+                "lineLogo": "bus/T36.png"
             },
             {
                 "lineId": "ISERE:Line:1003602:LOC",
                 "lineName": "T37",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T37.png"
+                "lineLogo": "bus/T37.png"
             },
             {
                 "lineId": "ISERE:Line:1003603:LOC",
                 "lineName": "T40",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T40.png"
+                "lineLogo": "bus/T40.png"
             },
             {
                 "lineId": "ISERE:Line:1003604:LOC",
                 "lineName": "T41",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T41.png"
+                "lineLogo": "bus/T41.png"
             },
             {
                 "lineId": "ISERE:Line:1003605:LOC",
                 "lineName": "T42",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T42.png"
+                "lineLogo": "bus/T42.png"
             },
             {
                 "lineId": "ISERE:Line:1003606:LOC",
                 "lineName": "T43",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T43.png"
+                "lineLogo": "bus/T43.png"
             },
             {
                 "lineId": "ISERE:Line:1003608:LOC",
                 "lineName": "T50",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T50.png"
+                "lineLogo": "bus/T50.png"
             },
             {
                 "lineId": "ISERE:Line:1003609:LOC",
                 "lineName": "T51",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T51.png"
+                "lineLogo": "bus/T51.png"
             },
             {
                 "lineId": "ISERE:Line:1003610:LOC",
                 "lineName": "T52",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T52.png"
+                "lineLogo": "bus/T52.png"
             },
             {
                 "lineId": "ISERE:Line:1003611:LOC",
                 "lineName": "T53",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T53.png"
+                "lineLogo": "bus/T53.png"
             },
             {
                 "lineId": "ISERE:Line:1003612:LOC",
                 "lineName": "T54",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T54.png"
+                "lineLogo": "bus/T54.png"
             },
             {
                 "lineId": "ISERE:Line:1003613:LOC",
                 "lineName": "T55",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T55.png"
+                "lineLogo": "bus/T55.png"
             },
             {
                 "lineId": "ISERE:Line:1003614:LOC",
                 "lineName": "T56",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T56.png"
+                "lineLogo": "bus/T56.png"
             },
             {
                 "lineId": "ISERE:Line:1003615:LOC",
                 "lineName": "T60",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T60.png"
+                "lineLogo": "bus/T60.png"
             },
             {
                 "lineId": "ISERE:Line:1003617:LOC",
                 "lineName": "T62",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T62.png"
+                "lineLogo": "bus/T62.png"
             },
             {
                 "lineId": "ISERE:Line:1003618:LOC",
                 "lineName": "T63",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T63.png"
+                "lineLogo": "bus/T63.png"
             },
             {
                 "lineId": "ISERE:Line:1003619:LOC",
                 "lineName": "T64",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T64.png"
+                "lineLogo": "bus/T64.png"
             },
             {
                 "lineId": "ISERE:Line:1003620:LOC",
                 "lineName": "T65",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T65.png"
+                "lineLogo": "bus/T65.png"
             },
             {
                 "lineId": "ISERE:Line:1003621:LOC",
                 "lineName": "T66",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T66.png"
+                "lineLogo": "bus/T66.png"
             },
             {
                 "lineId": "ISERE:FlexibleLine:1003623:LOC",
                 "lineName": "T70",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T70.png"
+                "lineLogo": "bus/T70.png"
             },
             {
                 "lineId": "ISERE:Line:1003624:LOC",
                 "lineName": "T71",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T71.png"
+                "lineLogo": "bus/T71.png"
             },
             {
                 "lineId": "ISERE:Line:1003625:LOC",
                 "lineName": "T73",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T73.png"
+                "lineLogo": "bus/T73.png"
             },
             {
                 "lineId": "ISERE:Line:1003626:LOC",
                 "lineName": "T75",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T75.png"
+                "lineLogo": "bus/T75.png"
             },
             {
                 "lineId": "ISERE:Line:1003627:LOC",
                 "lineName": "T76",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T76.png"
+                "lineLogo": "bus/T76.png"
             },
             {
                 "lineId": "ISERE:Line:1003632:LOC",
                 "lineName": "T83",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T83.png"
+                "lineLogo": "bus/T83.png"
             },
             {
                 "lineId": "ISERE:Line:1003639:LOC",
                 "lineName": "T90",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T90.png"
+                "lineLogo": "bus/T90.png"
             },
             {
                 "lineId": "ISERE:Line:1003640:LOC",
                 "lineName": "T91",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T91.png"
+                "lineLogo": "bus/T91.png"
             },
             {
                 "lineId": "ISERE:Line:1003641:LOC",
                 "lineName": "T92",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T92.png"
+                "lineLogo": "bus/T92.png"
             },
             {
                 "lineId": "ISERE:Line:1003642:LOC",
                 "lineName": "T93",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T93.png"
+                "lineLogo": "bus/T93.png"
             },
             {
                 "lineId": "ISERE:Line:1003643:LOC",
                 "lineName": "T94",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T94.png"
+                "lineLogo": "bus/T94.png"
             },
             {
                 "lineId": "ISERE:Line:1003644:LOC",
                 "lineName": "T95",
-                "lineLogo": "https://hexatransit.fr/assets/logo/fr-isere/bus/T95.png"
+                "lineLogo": "bus/T95.png"
             }
         ]
     ]

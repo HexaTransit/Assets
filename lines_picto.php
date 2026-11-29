@@ -1,42 +1,26 @@
 <?php
-// Parcourt récursivement le dossier `logo/` et concatène tous les
-// fichiers nommés `lines_picto.csv` en une seule sortie CSV.
+// Concatène les lines_picto.csv de tous les réseaux (logo/<pays>/<réseau>/)
+// en une seule sortie CSV. Voir networks.php pour l'organisation du dépôt.
+//
+//   - logoPath : chemin relatif → URL complète ;
+//   - line_id  : publié une fois par flux Transitous du réseau
+//     (transitous.json), sous la forme « <flux>_<route_id> ».
 
-// Définir le répertoire de base (par défaut : dossier `logo` à côté du script)
-$baseDir = __DIR__ . DIRECTORY_SEPARATOR . 'logo';
-if (php_sapi_name() === 'cli') {
-    global $argv;
-    if (isset($argv[1]) && $argv[1] !== '') {
-        $baseDir = $argv[1];
-    }
-}
+require __DIR__ . DIRECTORY_SEPARATOR . 'networks.php';
 
-if (!is_dir($baseDir)) {
-    $msg = "Directory not found: $baseDir\n";
-    if (php_sapi_name() === 'cli') {
-        fwrite(STDERR, $msg);
-    } else {
-        header('HTTP/1.1 500 Internal Server Error');
-        echo $msg;
-    }
-    exit(2);
-}
+$logoDir = logo_dir();
 
-// If run from a web server, send CSV headers for download
 if (php_sapi_name() !== 'cli') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="lines_picto.csv"');
 }
 
-$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($baseDir, RecursiveDirectoryIterator::SKIP_DOTS));
-$firstHeaderPrinted = false;
 $out = fopen('php://output', 'w');
+$firstHeaderPrinted = false;
 
-foreach ($it as $file) {
-    if (!$file->isFile()) continue;
-    if (strtolower($file->getFilename()) !== 'lines_picto.csv') continue;
-
-    $path = $file->getPathname();
+foreach (networks($logoDir) as $network) {
+    $path = $network['dir'] . DIRECTORY_SEPARATOR . 'lines_picto.csv';
+    if (!is_file($path)) continue;
     $handle = fopen($path, 'r');
     if (!$handle) continue;
 
@@ -45,36 +29,31 @@ foreach ($it as $file) {
         fclose($handle);
         continue;
     }
-
-    // Enlever BOM UTF-8 si présent sur la première cellule de l'en-tête
-    if (isset($header[0])) {
-        $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', $header[0]);
-    }
+    // BOM UTF-8 éventuel sur la première cellule
+    $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', $header[0]);
 
     if (!$firstHeaderPrinted) {
         fputcsv($out, $header, ';');
         $firstHeaderPrinted = true;
     }
 
-    // Compatibilité avec des en-têtes `line_id` ou `lineId`
     $agencyIdIndex = array_search('agency_id', $header, true);
     $lineIdIndex = array_search('line_id', $header, true);
     if ($lineIdIndex === false) {
         $lineIdIndex = array_search('lineId', $header, true);
     }
+    $logoIndex = array_search('logoPath', $header, true);
 
-    // Flux Transitous du réseau (logo/<réseau>/transitous.json) : côté app,
-    // les lignes sont identifiées par "<flux>_<route_id GTFS>".
-    $feeds = [];
-    $feedsFile = dirname($path) . DIRECTORY_SEPARATOR . 'transitous.json';
-    if (is_file($feedsFile)) {
-        $config = json_decode(file_get_contents($feedsFile), true);
-        if (is_array($config) && isset($config['feeds']) && is_array($config['feeds'])) {
-            $feeds = array_values(array_filter($config['feeds'], 'is_string'));
-        }
-    }
+    $config = read_json($network['dir'] . DIRECTORY_SEPARATOR . 'transitous.json');
+    $feeds = (is_array($config) && isset($config['feeds']) && is_array($config['feeds']))
+        ? array_values(array_filter($config['feeds'], 'is_string'))
+        : [];
 
     while (($row = fgetcsv($handle, 0, ';')) !== false) {
+        if ($logoIndex !== false && isset($row[$logoIndex])) {
+            $row[$logoIndex] = asset_url($row[$logoIndex], $network['url']);
+        }
+
         if ($lineIdIndex === false || !isset($row[$lineIdIndex])) {
             fputcsv($out, $row, ';');
             continue;
