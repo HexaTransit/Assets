@@ -31,7 +31,7 @@ export function describe(s, changes) {
   return { title, body };
 }
 
-export function renderReviewTab(root, { gh }) {
+export function renderReviewTab(root, { gh, onSubmitted }) {
   clear(root);
   const { errors, warnings } = collectProblems();
   const changes = computeChanges();
@@ -58,7 +58,9 @@ export function renderReviewTab(root, { gh }) {
         message: title.value.trim() || defaults.title,
         changes,
         onStep: step,
+        baseShas: state.baseShas,
       });
+      onSubmitted?.();
       clear(out);
       out.append(h('p', { class: 'ok' }, icon('check', 16), ' Pull request opened: ', h('a', { href: pr.html_url, target: '_blank', rel: 'noopener' }, pr.html_url)),
         h('p', { class: 'hint' }, 'Automatic checks run on it; if one fails, a comment explains why. You can fix your work and edit the branch from GitHub.'));

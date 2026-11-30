@@ -257,6 +257,10 @@ and opens the pull request for you. The usual checks (including the app conformi
   generated from Natural Earth, like `generate_country_shape.py`). Deletions are listed in the review and can be
   undone before you submit.
 - Everything done in one session (several networks, countries, deletions) goes into a single pull request.
+- Your work is saved in your browser as you go (IndexedDB): after a closed tab or an expired session, the editor offers to
+  restore it. Before sending, it checks that nobody changed the same files on `main` meanwhile (they would be overwritten).
+- Links: `https://hexatransit.fr/assets/editor/#/fr-idf/shapes/IDFM%3AC01742` opens a network, a tab (`lines`, `rules`,
+  `shapes`, `review`) and a line; the address follows what you do, so you can share it (or use it from the app to point to a line).
 - Not covered: the line groups of `trafic.json`: use a pull request as below.
 
 Maintainers: the login needs a small server-side exchange, see [`editor/README.md`](editor/README.md).

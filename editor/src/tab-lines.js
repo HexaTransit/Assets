@@ -3,6 +3,7 @@ import { state, notify } from './state.js';
 import { newRow, touch } from './csv.js';
 import { searchStops, stopRoutes } from './transitous.js';
 import { MODE_FOLDERS, MODES } from './validate.js';
+import { takeRouteLine } from './route.js';
 import { logoField, defaultLogoName } from './widgets.js';
 
 const COL = { lineId: 1, name: 2, logo: 3, type: 4, priority: 5, dark: 6 };
@@ -56,6 +57,12 @@ export function renderLinesTab(root) {
     h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => add() }, 'Add a line'), count),
   );
   drawRows();
+  const target = takeRouteLine();
+  if (target) {
+    const input = [...root.querySelectorAll('input[aria-label="line_id"]')].find((i) => i.value === target);
+    const tr = input?.closest('tr');
+    if (tr) { tr.scrollIntoView?.({ block: 'center' }); tr.classList.add('flash'); }
+  }
 }
 
 function typeSelect(value, onChange) {

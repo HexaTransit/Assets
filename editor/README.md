@@ -64,3 +64,11 @@ node map-edit.mjs <path of this repository> <folder for the screenshots>     # p
 node line-tools.mjs <path of this repository> <folder for the screenshots>   # segments, revert, paste, simplify…
 node screens.mjs <path of this repository> <folder for the screenshots>      # light and dark screenshots
 ```
+
+## Drafts and links
+
+- The work is kept in IndexedDB (key: GitHub account and repository) and offered back after a reload; it is cleared when the
+  pull request is opened or when the visitor discards it. Nothing leaves the browser.
+- `src/route.js` defines the links `#/<network>/<tab>/<line>`. The OAuth login keeps them (`startLogin` stores the hash).
+- Before a submission, `GitHub.submit({ baseShas })` compares the blob id of every file to send with the ones read at the start
+  (or saved in the draft): whole files are written, so a file that changed upstream is refused instead of being overwritten.

@@ -236,3 +236,8 @@ input.tol { width: 4.6em; padding: 5px 8px; }
   .leaflet-container .leaflet-control-attribution { background: rgba(22, 27, 36, 0.8); color: #97a2b3; }
   .leaflet-container .leaflet-control-attribution a { color: #9ab2ff; }
 }
+
+@keyframes flash { from { background: var(--warn-soft); } to { background: transparent; } }
+tr.flash td { animation: flash 2.4s ease-out; }
+.banner { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.banner p { margin: 0; }
