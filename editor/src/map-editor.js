@@ -9,6 +9,8 @@ import { addSegment, createHistory, deleteVertex, insertVertex, isColor, moveVer
 
 export const segmentColor = (i) => `hsl(${(i * 67) % 360} 75% 45%)`;
 const MAX_HANDLES = 600; // points drawn as handles at once (the others need a closer zoom)
+const MIN_GAP = 14;      // pixels between two point handles: a closer zoom shows the points in between
+const MID_GAP = 30;      // pixels between two points to offer a handle that adds one
 
 const latlngs = (line) => line.map(([lon, lat]) => [lat, lon]);
 
@@ -19,8 +21,9 @@ const latlngs = (line) => line.map(([lon, lat]) => [lat, lon]);
  * @param {(points:number[][]) => object} o.createWithSegment  creates the feature from a first drawn segment
  * @param {object[]} o.others  the features of the other lines (shown faintly)
  * @param {() => void} o.onChange  called after each committed edit
+ * @param {(index:number) => void} [o.onActive]  called when the segment being edited changes
  */
-export function mapEditor({ lineId, getFeature, createWithSegment, others, onChange }) {
+export function mapEditor({ lineId, getFeature, createWithSegment, others, onChange, onActive }) {
   const L = globalThis.L;
   const element = h('div', { class: 'map-editor' });
   if (!L) {
@@ -28,20 +31,22 @@ export function mapEditor({ lineId, getFeature, createWithSegment, others, onCha
     return { element, lineId, start() {}, refresh() {}, setActive() {}, destroy() {} };
   }
 
-  const undoBtn = h('button', { type: 'button', class: 'small', 'aria-label': 'Undo', title: 'Undo (Ctrl+Z)' }, icon('undo', 15), 'Undo');
-  const redoBtn = h('button', { type: 'button', class: 'small', 'aria-label': 'Redo', title: 'Redo (Ctrl+Y)' }, 'Redo');
-  const drawBtn = h('button', { type: 'button', class: 'small', title: 'Click the map to add points, double-click or Enter to finish' }, icon('plus', 15), 'Draw a segment');
-  const cancelBtn = h('button', { type: 'button', class: 'small', hidden: true }, 'Cancel');
-  const fitBtn = h('button', { type: 'button', class: 'small' }, 'Fit the line');
+  const undoBtn = h('button', { type: 'button', class: 'tool-btn', 'aria-label': 'Undo', title: 'Undo (Ctrl+Z)' }, icon('undo', 16));
+  const redoBtn = h('button', { type: 'button', class: 'tool-btn', 'aria-label': 'Redo', title: 'Redo (Ctrl+Y)' }, icon('redo', 16));
+  const drawBtn = h('button', { type: 'button', class: 'tool-btn', title: 'Click the map to add points, double-click or Enter to finish' });
+  const cancelBtn = h('button', { type: 'button', class: 'tool-btn', hidden: true }, 'Cancel');
+  const fitBtn = h('button', { type: 'button', class: 'tool-btn', 'aria-label': 'Fit the line', title: 'Fit the line in the view' }, icon('maximize', 16));
   const othersBox = h('input', { type: 'checkbox', checked: true });
-  const status = h('span', { class: 'hint', role: 'status' });
+  const status = h('span', { class: 'map-status', role: 'status' });
   const canvas = h('div', { class: 'map-canvas' });
   element.append(
-    h('div', { class: 'map-toolbar' }, undoBtn, redoBtn, drawBtn, cancelBtn, fitBtn,
-      h('label', { class: 'inline' }, othersBox, ' other lines'), status),
+    h('div', { class: 'map-toolbar' },
+      h('div', { class: 'btn-group' }, undoBtn, redoBtn),
+      drawBtn, cancelBtn, fitBtn,
+      h('label', { class: 'switch' }, othersBox, h('span', {}, 'Other lines'))),
     canvas,
-    h('p', { class: 'hint' }, 'Drag a point to move it. Click or drag a small handle between two points to add a point. ',
-      'Right-click (or double-click) a point to delete it. Click a segment to edit it.'));
+    h('div', { class: 'map-footer' }, status,
+      h('span', { class: 'hint' }, 'Drag a point to move it · click a handle to add one · right-click a point to delete it')));
 
   let map; let contextLayer; let segLayer; let handleLayer; let drawLayer;
   let activeSeg = 0;
@@ -63,7 +68,7 @@ export function mapEditor({ lineId, getFeature, createWithSegment, others, onCha
     undoBtn.disabled = !hs?.canUndo;
     redoBtn.disabled = !hs?.canRedo;
     drawBtn.textContent = '';
-    drawBtn.append(icon('plus', 15), drawing ? 'Finish the segment' : 'Draw a segment');
+    drawBtn.append(icon('pencil', 16), drawing ? 'Finish the segment' : 'Draw a segment');
     cancelBtn.hidden = !drawing;
     canvas.classList.toggle('drawing', Boolean(drawing));
     const f = feature();
@@ -107,8 +112,14 @@ export function mapEditor({ lineId, getFeature, createWithSegment, others, onCha
     if (!f || drawing || !f.lines[activeSeg]) return;
     const line = f.lines[activeSeg];
     const bounds = map.getBounds().pad(0.15);
+    const px = (i) => map.latLngToContainerPoint([line[i][1], line[i][0]]);
     const visible = [];
-    for (let i = 0; i < line.length; i++) if (bounds.contains([line[i][1], line[i][0]])) visible.push(i);
+    let last = null;
+    for (let i = 0; i < line.length; i++) {
+      if (!bounds.contains([line[i][1], line[i][0]])) continue;
+      const p = px(i);
+      if (!last || i === line.length - 1 || last.distanceTo(p) >= MIN_GAP) { visible.push(i); last = p; }
+    }
     if (visible.length > MAX_HANDLES) {
       status.textContent = `Segment ${activeSeg + 1}: ${line.length} points, zoom in to edit them`;
       return;
@@ -142,7 +153,7 @@ export function mapEditor({ lineId, getFeature, createWithSegment, others, onCha
     }
     // handles between two consecutive visible points: click or drag to add a point
     for (const i of visible) {
-      if (!visible.includes(i + 1)) continue;
+      if (!visible.includes(i + 1) || px(i).distanceTo(px(i + 1)) < MID_GAP) continue;
       const mid = [(line[i][1] + line[i + 1][1]) / 2, (line[i][0] + line[i + 1][0]) / 2];
       const marker = L.marker(mid, { draggable: true, icon: vertexIcon('vtx-mid', 10), keyboard: false, zIndexOffset: 500, title: 'Add a point' });
       let inserted = false;
@@ -180,13 +191,14 @@ export function mapEditor({ lineId, getFeature, createWithSegment, others, onCha
     map.fitBounds(L.latLngBounds(pts.map(([lon, lat]) => [lat, lon])), { padding: [24, 24], maxZoom: 17 });
   }
 
-  function setActive(i) {
+  function setActive(i, { fit = true, silent = false } = {}) {
     activeSeg = i;
     renderSegments();
     renderHandles();
     updateButtons();
     const f = feature();
-    if (f?.lines[i]) map.fitBounds(L.latLngBounds(latlngs(f.lines[i])), { padding: [40, 40], maxZoom: 17 });
+    if (fit && f?.lines[i]) map.fitBounds(L.latLngBounds(latlngs(f.lines[i])), { padding: [40, 40], maxZoom: 17 });
+    if (!silent) onActive?.(i);
   }
 
   // ---- Drawing a new segment ----

@@ -60,5 +60,7 @@ repository), by hand and not in the CI:
 
 ```sh
 cd editor/tests/e2e && npm install
-node map-edit.mjs <path of this repository> <folder for the screenshots>
+node map-edit.mjs <path of this repository> <folder for the screenshots>     # points on the map
+node line-tools.mjs <path of this repository> <folder for the screenshots>   # segments, revert, paste, simplify…
+node screens.mjs <path of this repository> <folder for the screenshots>      # light and dark screenshots
 ```

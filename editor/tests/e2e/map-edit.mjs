@@ -17,7 +17,7 @@ await page.click('.tile:has-text("idf")');
 await page.click('button[role=tab]:has-text("Shapes")');
 await page.waitForSelector('table tbody tr');
 await page.click(`tbody tr:has(button:has-text("${ID}")) button[aria-label="Edit the path"]`);
-await page.click('button:has-text("Edit points on a map")');
+await page.click('.seg-switch button:has-text("Edit points on a map")');
 await page.waitForSelector('.map-editor .leaflet-container');
 await page.waitForSelector('.vtx');
 await page.waitForTimeout(500);
@@ -76,8 +76,8 @@ ok('a drawn segment is added', afterDraw.lines.length === initial.lines.length +
 await page.screenshot({ path: out + '/map-edited.png' });
 
 // 5. the review lists the file, back to the overview works
-await page.click('button:has-text("Back to the overview")');
-await page.waitForSelector('.map svg.map-svg');
+await page.click('.seg-switch button:has-text("Overview")');
+await page.waitForSelector('.le-visual svg.map-svg');
 ok('back to the overview', await page.locator('.leaflet-container').count() === 0);
 const real = t.errors.filter((e) => !/frame-ancestors/.test(e));
 ok('no console error / CSP violation', real.length === 0, JSON.stringify(real));
