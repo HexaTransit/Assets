@@ -132,6 +132,58 @@ export function revertFeature(feature) {
   return true;
 }
 
+// ---- Editing points (map editor) ----------------------------------------------
+
+const round5 = (v) => Number(Number(v).toFixed(DECIMALS));
+const rounded = ([lon, lat]) => [round5(lon), round5(lat)];
+
+export function moveVertex(feature, segment, index, lonlat) {
+  feature.lines[segment][index] = rounded(lonlat);
+  edited(feature);
+}
+
+/** Inserts a point after `index` of a segment. */
+export function insertVertex(feature, segment, index, lonlat) {
+  feature.lines[segment].splice(index + 1, 0, rounded(lonlat));
+  edited(feature);
+}
+
+/** Removes a point; a segment keeps at least two. Returns whether it was removed. */
+export function deleteVertex(feature, segment, index) {
+  const line = feature.lines[segment];
+  if (!line || line.length <= 2) return false;
+  line.splice(index, 1);
+  edited(feature);
+  return true;
+}
+
+/** Adds a drawn segment; returns its index, or -1 when it has fewer than two different points. */
+export function addSegment(feature, points) {
+  const line = [];
+  for (const p of points.map(rounded)) {
+    const last = line.at(-1);
+    if (!last || last[0] !== p[0] || last[1] !== p[1]) line.push(p);
+  }
+  if (line.length < 2) return -1;
+  feature.lines.push(line);
+  edited(feature);
+  return feature.lines.length - 1;
+}
+
+/** Undo / redo of the edits of one line: call checkpoint() before each change. */
+export function createHistory(feature, limit = 60) {
+  const past = [];
+  const future = [];
+  const snapshot = () => structuredClone(feature.lines);
+  return {
+    checkpoint() { past.push(snapshot()); if (past.length > limit) past.shift(); future.length = 0; },
+    undo() { if (!past.length) return false; future.push(snapshot()); feature.lines = past.pop(); edited(feature); return true; },
+    redo() { if (!future.length) return false; past.push(snapshot()); feature.lines = future.pop(); edited(feature); return true; },
+    get canUndo() { return past.length > 0; },
+    get canRedo() { return future.length > 0; },
+  };
+}
+
 // ---- Import -----------------------------------------------------------------
 
 /** Line features of any GeoJSON (FeatureCollection, Feature or bare geometry). Other geometries are counted and skipped. */

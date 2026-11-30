@@ -6,12 +6,14 @@
   <title>HexaTransit Assets editor</title>
   <meta name="robots" content="noindex">
   <!-- Strict policy: scripts and styles only from this folder; network access limited to GitHub, Transitous and the OAuth Worker. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://raw.githubusercontent.com https://hexatransit.fr https://avatars.githubusercontent.com; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://api.transitous.org https://*.workers.dev; form-action 'none'; base-uri 'none'; frame-ancestors 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https://raw.githubusercontent.com https://hexatransit.fr https://avatars.githubusercontent.com https://tile.openstreetmap.org; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://api.transitous.org https://*.workers.dev; form-action 'none'; base-uri 'none'">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div id="app"><p class="hint">Loading…</p></div>
   <noscript>This editor needs JavaScript.</noscript>
+  <script src="vendor/leaflet/leaflet.js"></script>
   <script type="module" src="src/app.js"></script>
   <script src="boot.js"></script>
 </body>

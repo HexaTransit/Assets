@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Browser tests of the editor (run by hand, not by the CI)",
+  "dependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}
