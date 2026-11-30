@@ -56,6 +56,7 @@ function loginScreen(error) {
 }
 
 async function main() {
+  window.dispatchEvent(new Event('assets-editor-started'));
   let error = null;
   try { await finishLogin(); } catch (e) { error = e.message; }
   const token = getToken();
