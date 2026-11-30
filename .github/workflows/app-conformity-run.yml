@@ -1,0 +1,172 @@
+# Step 2/2 of the Assets <-> app conformity check (step 1: app-conformity.yml).
+#
+# Runs from the default branch with access to APP_REPO_TOKEN (read access to the
+# private HexaTransit/HexaTransit repository), also for pull requests from forks.
+# SECURITY: nothing coming from the pull request may be executed here. The
+# artifact from step 1 is only read as data by the app's parsers; do not add
+# steps that run, source or `eval` its content, and do not check out the PR.
+#
+# The result is published as a commit status named "Data ↔ app conformity" and,
+# on failure, as a comment on the PR (updated in place on every run).
+name: App conformity (run)
+
+on:
+  workflow_run:
+    workflows: ["App conformity"]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read          # download the artifact of step 1
+  pull-requests: write   # comment on the PR
+  statuses: write        # "Data ↔ app conformity" status
+
+concurrency:
+  group: app-conformity-run-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: true
+
+env:
+  APP_REF: dev
+  CONTEXT: "Data ↔ app conformity"
+  HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  app-conformity:
+    name: Test the PR data with the app
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Mark the check as pending
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -f state=pending -f context="$CONTEXT" -f target_url="$RUN_URL" \
+            -f description="Running the app's tests on the PR data"
+
+      - name: Download published data (artifact of step 1)
+        uses: actions/download-artifact@v4
+        with:
+          name: published
+          path: ${{ runner.temp }}/published
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # The PR number comes from the artifact, i.e. from the PR author: accept
+      # only digits, and check that this PR really has the tested commit as head.
+      - name: Validate the artifact
+        id: pr
+        run: |
+          cd "$RUNNER_TEMP/published"
+          for f in rules.json lines_picto.csv trafic.json countries.json pr-number.txt; do
+            test -f "$f" || { echo "::error::missing $f in the artifact"; exit 1; }
+          done
+          number=$(tr -d '[:space:]' < pr-number.txt)
+          [[ "$number" =~ ^[0-9]+$ ]] || { echo "::error::invalid PR number"; exit 1; }
+          head=$(gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json headRefOid --jq .headRefOid)
+          [ "$head" = "$HEAD_SHA" ] || { echo "::error::PR #$number does not point to $HEAD_SHA"; exit 1; }
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout app
+        uses: actions/checkout@v6
+        with:
+          repository: HexaTransit/HexaTransit
+          ref: ${{ env.APP_REF }}
+          token: ${{ secrets.APP_REPO_TOKEN }}
+          path: app
+          persist-credentials: false
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+
+      - name: Get app dependencies
+        working-directory: app
+        run: flutter pub get
+
+      # The app's tests rely on a copy of the rules: replace it with the PR's
+      # rules to check that the expected behaviours still hold.
+      - name: Use the PR rules as test fixture
+        run: cp "$RUNNER_TEMP/published/rules.json" app/test/fixtures/rules.json
+
+      - name: Data conformity (app parsers)
+        id: conformity
+        working-directory: app
+        env:
+          ASSETS_PUBLISHED_DIR: ${{ runner.temp }}/published
+        run: |
+          set -o pipefail
+          flutter test test/assets_conformity_test.dart 2>&1 | tee "$RUNNER_TEMP/conformity.log"
+
+      - name: App test suite with the PR rules
+        id: suite
+        working-directory: app
+        env:
+          ASSETS_PUBLISHED_DIR: ${{ runner.temp }}/published
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee "$RUNNER_TEMP/suite.log"
+
+      - name: Report on the PR
+        if: always() && steps.pr.outcome == 'success'
+        env:
+          PR: ${{ steps.pr.outputs.number }}
+          FAILED: ${{ steps.conformity.outcome == 'failure' || steps.suite.outcome == 'failure' }}
+          PASSED: ${{ steps.conformity.outcome == 'success' && steps.suite.outcome == 'success' }}
+        run: |
+          marker='<!-- app-conformity -->'
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$marker\"))) | .id" | head -n 1)
+
+          if [ "$FAILED" = "true" ]; then
+            # The log can contain text from the PR: neutralise backticks and mentions.
+            log=$(cat "$RUNNER_TEMP/conformity.log" "$RUNNER_TEMP/suite.log" 2>/dev/null | tail -n 60 | sed "s/\`/'/g; s/@/@ /g")
+            {
+              echo "$marker"
+              echo "### ❌ Assets ↔ app conformity"
+              echo
+              echo "The data in this PR makes the app's tests fail (HexaTransit/HexaTransit@$APP_REF)."
+              echo
+              echo "<details><summary>Test log</summary>"
+              echo
+              echo '```'
+              echo "$log"
+              echo '```'
+              echo "</details>"
+              echo
+              echo "<sub>Automatic comment, updated on every push. Full log: $RUN_URL</sub>"
+            } > "$RUNNER_TEMP/comment.md"
+          elif [ "$PASSED" = "true" ] && [ -n "$existing" ]; then
+            {
+              echo "$marker"
+              echo "### ✅ Assets ↔ app conformity"
+              echo
+              echo "The app's tests now pass with the data in this PR."
+            } > "$RUNNER_TEMP/comment.md"
+          else
+            exit 0
+          fi
+
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          else
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"
+          fi
+
+      - name: Set the final status
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+        run: |
+          if [ "$RESULT" = "success" ]; then
+            state=success; description="The app's tests pass with the PR data"
+          else
+            state=failure; description="The app's tests fail with the PR data"
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -f state="$state" -f context="$CONTEXT" -f target_url="$RUN_URL" \
+            -f description="$description"
