@@ -1,6 +1,7 @@
 import { parseCsv, emptyCsv, serializeCsv } from './csv.js';
 import { logoRepoPath, validateNetwork, validateRows, validateRules } from './validate.js';
-import { declareShapes, parseShapesFile, serializeShapes, traficInfo, validateShapes } from './shapes.js';
+import { parseShapesFile, serializeShapes, traficInfo, validateShapes } from './shapes.js';
+import { HEADER_KEYS, patchTrafic, readHeader } from './trafic.js';
 import { countryJson, validateCountry } from './country.js';
 
 // The pull request is built from everything done in the session:
@@ -29,7 +30,8 @@ function emptyShapes() {
 }
 
 export function newWork(net, original = { csv: null, rules: null, transitous: null }) {
-  return { net, original, csv: emptyCsv(), rules: {}, feeds: [], trafic: null, shapes: emptyShapes() };
+  // traficText: undefined = not loaded yet, null = the network has no trafic.json
+  return { net, original, csv: emptyCsv(), rules: {}, feeds: [], trafic: null, traficText: net.isNew ? null : undefined, traficBase: null, shapes: emptyShapes() };
 }
 
 for (const key of ['net', 'original', 'csv', 'rules', 'feeds', 'trafic', 'shapes']) {
@@ -120,13 +122,26 @@ export function createNetwork(country, folder) {
 
 export const closeNetwork = () => { state.work = null; };
 
+/** Loads trafic.json of the current network (once): the header (name, city, logo, alerts URL) becomes editable. */
+export async function loadTrafic(gh) {
+  const w = state.work;
+  if (w.traficText !== undefined) return;
+  w.traficText = await gh.readText(`${networkDir(w)}/${FILES.trafic}`);
+  if (w.traficText === null) return;
+  const header = readHeader(w.traficText, w.net.id);
+  if (!header) return;
+  w.traficBase = Object.fromEntries(HEADER_KEYS.map((k) => [k, header[k]]));
+  w.trafic = { ...w.traficBase };
+}
+
 /** Loads trafic.json and the line paths of the current network (once). */
 export async function loadShapes(gh) {
   const s = state.shapes;
   if (s.loaded) return;
   if (state.net.isNew) { s.loaded = true; return; }
   const dir = networkDir();
-  s.traficText = await gh.readText(`${dir}/${FILES.trafic}`);
+  await loadTrafic(gh);
+  s.traficText = state.work.traficText ?? null;
   if (s.traficText !== null) {
     const info = traficInfo(s.traficText);
     s.ids = info.ids;
@@ -192,6 +207,16 @@ function referencedLogos(w) {
   return refs;
 }
 
+/** trafic.json of an existing network after the edits of its header and the declaration of its paths. */
+function traficPatch(w) {
+  const updates = {};
+  if (w.trafic && w.traficBase) for (const k of HEADER_KEYS) if (w.trafic[k] !== w.traficBase[k]) updates[k] = w.trafic[k];
+  const s = w.shapes;
+  if (s.loaded && !s.external && s.features.length && !s.declared) updates.shapes = s.path;
+  if (!Object.keys(updates).length) return null;
+  return patchTrafic(w.traficText, updates, w.net.id);
+}
+
 /** Files of one network that differ from the repository. */
 function workChanges(w) {
   const dir = networkDir(w);
@@ -213,7 +238,8 @@ function workChanges(w) {
     push(FILES.transitous, json({ feeds: w.feeds }), w.original.transitous !== null);
   }
 
-  if (w.net.isNew && w.trafic) {
+  const editing = typeof w.traficText === 'string';
+  if (w.trafic && !editing) {
     const t = w.trafic;
     const entry = { companyId: w.net.id };
     if (t.companyName) entry.companyName = t.companyName;
@@ -232,10 +258,11 @@ function workChanges(w) {
       if (!s.features.length) changes.push({ path: shapesPath, remove: true, kind: 'removed' });
       else changes.push({ path: shapesPath, text, kind: s.original === null ? 'added' : 'modified' });
     }
-    if (s.features.length && s.traficText !== null && !s.declared) {
-      const declared = declareShapes(s.traficText, s.path);
-      if (declared.text) changes.push({ path: `${dir}/${FILES.trafic}`, text: declared.text, kind: 'modified' });
-    }
+  }
+
+  if (editing) {
+    const patched = traficPatch(w);
+    if (patched?.text && patched.changed) changes.push({ path: `${dir}/${FILES.trafic}`, text: patched.text, kind: 'modified' });
   }
 
   for (const path of referencedLogos(w)) {
@@ -279,9 +306,9 @@ function workProblems(w, changes) {
   errors.push(...validateRows(w.csv.rows, w.net.id, dir, hasFile).map((e) => `lines: ${e}`));
   errors.push(...validateRules(cleanRules(w.rules), dir, hasFile).map((e) => `rules: ${e}`));
   if (w.trafic) {
-    if (!w.trafic.companyLogo) errors.push('alerts page: a network logo is required');
-    else if (!hasFile(logoRepoPath(w.trafic.companyLogo, dir))) errors.push('alerts page: network logo not found');
-    if (w.trafic.gtfsRTUrl && !/^https?:\/\//.test(w.trafic.gtfsRTUrl)) errors.push('alerts page: the GTFS-RT URL must start with http(s)://');
+    if (!w.trafic.companyLogo) errors.push('network logo is required');
+    else { const p = logoRepoPath(w.trafic.companyLogo, dir); if (p && !hasFile(p)) errors.push(`network logo not found (${p})`); }
+    if (w.trafic.gtfsRTUrl && !/^https?:\/\//.test(w.trafic.gtfsRTUrl)) errors.push('the GTFS-RT URL must start with http(s)://');
   }
   const s = w.shapes;
   if (s.loaded && !s.external && s.features.length) {
@@ -289,12 +316,12 @@ function workProblems(w, changes) {
     else {
       const size = new TextEncoder().encode(serializeShapes(s.features)).length;
       errors.push(...validateShapes(s.features, s.ids, size).map((e) => `shapes: ${e}`));
-      if (!s.declared) {
-        const declared = declareShapes(s.traficText, s.path);
-        if (declared.error) errors.push(`shapes: ${declared.error}`);
-        else if (declared.reformatted) warnings.push('trafic.json will be reformatted when "shapes" is declared in it');
-      }
     }
+  }
+  if (typeof w.traficText === 'string') {
+    const patched = traficPatch(w);
+    if (patched?.error) errors.push(`trafic.json: ${patched.error}`);
+    else if (patched?.changed && patched.reformatted) warnings.push('trafic.json will be reformatted (its layout is not the usual one)');
   }
   return { errors, warnings };
 }

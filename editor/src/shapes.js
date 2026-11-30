@@ -5,6 +5,8 @@
 // `raw` the original text of the file line, kept while the feature is untouched
 // so that a pull request only shows the lines that really changed.
 
+import { patchTrafic } from './trafic.js';
+
 export const MAX_SHAPES_BYTES = 5 * 1024 * 1024;
 export const DECIMALS = 5;
 const HEADER = '{"type": "FeatureCollection", "features": [';
@@ -160,24 +162,10 @@ export function traficInfo(text) {
   return { ids, declared, entries: entries.length };
 }
 
-/** Declares `"shapes": "<file>"` in trafic.json, right after the other header fields. */
-export function declareShapes(text, file = 'shapes.geojson') {
-  const clean = text.replace(/^﻿/, '').replace(/\r\n/g, '\n');
-  const data = JSON.parse(clean);
-  if (Array.isArray(data) && data.length !== 1) return { error: 'trafic.json has several networks: add "shapes" by hand' };
-  const entry = Array.isArray(data) ? data[0] : data;
-  if (entry.shapes === file) return { text: clean, changed: false };
-  const rebuilt = {};
-  for (const [k, v] of Object.entries(entry)) {
-    if (k === 'lines') rebuilt.shapes = file;
-    rebuilt[k] = v;
-  }
-  if (!('shapes' in rebuilt)) rebuilt.shapes = file;
-  const m = clean.match(/^\n?([ \t]+)"/m) || clean.match(/\n([ \t]+)\S/);
-  const indent = m ? (m[1].includes('\t') ? '\t' : m[1].length) : 2;
-  const out = JSON.stringify(Array.isArray(data) ? [rebuilt] : rebuilt, null, indent) + (clean.endsWith('\n') ? '\n' : '');
-  const same = JSON.stringify(data, null, indent) + (clean.endsWith('\n') ? '\n' : '') === clean;
-  return { text: out, changed: true, reformatted: !same };
+/** Declares `"shapes": "<file>"` in trafic.json (see patchTrafic). */
+export function declareShapes(text, file = 'shapes.geojson', companyId = '') {
+  const out = patchTrafic(text, { shapes: file }, companyId);
+  return out;
 }
 
 // ---- Checks -----------------------------------------------------------------

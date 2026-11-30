@@ -3,7 +3,7 @@ import { h, svg, append, clear } from './dom.js';
 import { icon } from './icons.js';
 import {
   state, notify, openNetwork, createNetwork, deleteNetwork, restoreNetwork, deleteCountry, restoreCountry,
-  addCountry, listCountries, listNetworks, networkFileCount, countryFileCount, computeChanges,
+  addCountry, listCountries, listNetworks, networkFileCount, countryFileCount, computeChanges, loadTrafic,
 } from './state.js';
 import { listFeeds } from './transitous.js';
 import { FOLDER_RE, safeFileName, validateImage } from './validate.js';
@@ -171,28 +171,46 @@ function networkSettings(root, ctx) {
       h('a', { href: `https://github.com/public-transport/transitous/blob/main/feeds/${net.country}.json`, target: '_blank', rel: 'noopener' }, 'Transitous feed list'), '.'),
     feedList, datalist,
     h('div', { class: 'row' }, feedInput, h('button', { type: 'button', onclick: addFeed }, icon('plus', 16), 'Add feed')),
-    net.isNew ? traficSection() : null,
+    identitySection(root, ctx),
   );
   return box;
 }
 
-function traficSection() {
-  const enabled = h('input', { type: 'checkbox', checked: Boolean(state.trafic) });
-  const fields = h('div', { class: 'grid2', hidden: !state.trafic });
+/** The fields of the network header (name, city, alerts URL, logo), bound to state.trafic. */
+function traficFields() {
   const bind = (key) => (e) => { state.trafic[key] = e.target.value.trim(); notify(); };
-  const draw = () => {
-    clear(fields);
-    if (!state.trafic) return;
-    append(fields,
-      h('label', {}, 'Network name', h('input', { type: 'text', value: state.trafic.companyName, oninput: bind('companyName') })),
-      h('label', {}, 'Main city', h('input', { type: 'text', value: state.trafic.city, oninput: bind('city') })),
-      h('label', {}, 'GTFS-RT alerts URL (optional)', h('input', { type: 'url', value: state.trafic.gtfsRTUrl, oninput: bind('gtfsRTUrl') })),
-      h('label', {}, 'Network logo', logoField({
-        value: state.trafic.companyLogo,
-        onChange: (v) => { state.trafic.companyLogo = v; notify(); },
-        suggest: (ext) => `${safeFileName(state.net.folder)}.${ext}`,
-      })));
-  };
+  return h('div', { class: 'grid2' },
+    h('label', {}, 'Network name', h('input', { type: 'text', value: state.trafic.companyName, oninput: bind('companyName') })),
+    h('label', {}, 'Main city', h('input', { type: 'text', value: state.trafic.city, oninput: bind('city') })),
+    h('label', {}, 'GTFS-RT alerts URL (optional)', h('input', { type: 'url', value: state.trafic.gtfsRTUrl, oninput: bind('gtfsRTUrl') })),
+    h('label', {}, 'Network logo', logoField({
+      value: state.trafic.companyLogo,
+      onChange: (v) => { state.trafic.companyLogo = v; notify(); },
+      suggest: (ext) => `${safeFileName(state.net.folder)}.${ext}`,
+    })));
+}
+
+/**
+ * Identity of the network on the service alerts page (trafic.json): editable when the file exists,
+ * optional (creates it, without lines) otherwise.
+ */
+function identitySection(root, ctx) {
+  const w = state.work;
+  if (w.traficText === undefined) {
+    loadTrafic(ctx.gh).then(() => { if (root.querySelector('#identity-loading')) renderBrowseTab(root, ctx); })
+      .catch((e) => { const el = root.querySelector('#identity-loading'); if (el) el.textContent = `Cannot read trafic.json: ${e.message}`; });
+    return h('div', { id: 'identity-loading', class: 'hint' }, 'Loading the network identity…');
+  }
+  if (typeof w.traficText === 'string') {
+    if (!w.trafic) return h('p', { class: 'hint' }, 'trafic.json lists several networks: edit its header by hand.');
+    return h('div', {},
+      h('h4', {}, 'Identity and logo'),
+      h('p', { class: 'hint' }, 'Shown by the app on the service alerts screen. Changing the logo uploads a new image (it replaces the file of the same name).'),
+      traficFields());
+  }
+  const enabled = h('input', { type: 'checkbox', checked: Boolean(state.trafic) });
+  const fields = h('div', { hidden: !state.trafic });
+  const draw = () => { clear(fields); if (state.trafic) fields.append(traficFields()); };
   enabled.addEventListener('change', () => {
     state.trafic = enabled.checked ? { companyName: '', city: '', companyLogo: '', gtfsRTUrl: '' } : null;
     fields.hidden = !state.trafic;
