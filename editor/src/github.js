@@ -74,6 +74,7 @@ export class GitHub {
       },
       body: body ? JSON.stringify(body) : undefined,
     });
+    this.scopes = res.headers?.get?.('x-oauth-scopes') ?? this.scopes;
     if (res.status === 204) return null;
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -206,9 +207,22 @@ export class GitHub {
       }
     } else {
       onStep('Creating a branch…');
-      await this.api(`/repos/${forkRepo}/git/refs`, {
-        method: 'POST', body: { ref: `refs/heads/${branch}`, sha: baseSha },
-      });
+      // A new fork can refuse its first write ("Not Found") for a few seconds after it can be read.
+      for (let i = 0; ; i++) {
+        try {
+          await this.api(`/repos/${forkRepo}/git/refs`, {
+            method: 'POST', body: { ref: `refs/heads/${branch}`, sha: baseSha },
+          });
+          break;
+        } catch (e) {
+          if (e.status !== 404) throw e;
+          if (i >= 6) {
+            throw new GitHubError(`${e.message} - fork ${forkRepo} (fork of ${fork.parent?.full_name ?? '?'}, `
+              + `write access: ${fork.permissions?.push ?? '?'}), token scopes: ${this.scopes ?? '?'}`, 404);
+          }
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+      }
     }
 
     onStep('Uploading files…');
