@@ -18,6 +18,8 @@
   }
 }
 
+[hidden] { display: none !important; }
+
 /* ---- Base ------------------------------------------------------------------ */
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 var(--font); -webkit-font-smoothing: antialiased; }

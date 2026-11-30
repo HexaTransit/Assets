@@ -247,6 +247,8 @@ and opens the pull request for you. The usual checks (including the app conformi
 - Shapes: import a GeoJSON (drawn with [geojson.io](https://geojson.io), for example), match each path to a line
   of `trafic.json`, and the editor simplifies it (about 10 m), previews it and declares `"shapes"` in
   `trafic.json` if needed. Very large networks are better generated with `generate_line_shapes.py`.
+- Network identity: name, city, logo and alerts URL of a network (the header of its `trafic.json`; only the
+  changed lines appear in the pull request).
 - Networks and countries: create or delete a network, or a whole country (code, names, flag and an outline
   generated from Natural Earth, like `generate_country_shape.py`). Deletions are listed in the review and can be
   undone before you submit.
