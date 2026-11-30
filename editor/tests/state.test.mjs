@@ -325,3 +325,37 @@ test('a renamed network and its paths survive a snapshot', async () => {
   assert.equal(restoreState(snap), true);
   assert.equal(JSON.stringify(computeChanges().map((c) => [c.path, c.kind, c.fromSha ?? null, c.text ?? null])), before);
 });
+
+// ---- Alerts page: images of the groups ----
+
+test('images added for the lines and groups of the alerts page are sent, the unused ones are not', () => {
+  openExisting();
+  state.traficText = '{"companyId":"fr-x","companyLogo":"metro/A.png","lines":[]}';
+  state.trafic = { companyName: '', city: '', companyLogo: 'metro/A.png', gtfsRTUrl: '' };
+  state.traficBase = { ...state.trafic };
+  state.groups = [[{ transportLogo: 'assets/icons/transportMode/bus_white.png', logo: 'operators/op.png' },
+    { lineId: 'B1', lineName: 'B1', lineLogo: 'bus/B1.png', lineLogoDark: 'bus/B1_dark.png' }]];
+  state.groupsBase = [];
+  for (const p of ['operators/op.png', 'bus/B1.png', 'bus/B1_dark.png', 'bus/unused.png']) state.uploads.set(`logo/fr/x/${p}`, { bytes: PNG, ext: 'png' });
+  const paths = computeChanges().map((c) => c.path).sort();
+  assert.deepEqual(paths, ['logo/fr/x/bus/B1.png', 'logo/fr/x/bus/B1_dark.png', 'logo/fr/x/operators/op.png', 'logo/fr/x/trafic.json']);
+  assert.ok(collectProblems().warnings.some((w) => w.includes('bus/unused.png is uploaded but not used')));
+  assert.deepEqual(collectProblems().errors, []);
+  assert.equal(JSON.parse(computeChanges().find((c) => c.path.endsWith('trafic.json')).text).lines[0][1].lineId, 'B1');
+});
+
+test('a new network with an alerts page writes its groups and the declaration of its paths', () => {
+  reset();
+  createNetwork('fr', 'newnet');
+  state.feeds = ['fr-new'];
+  state.trafic = { companyName: 'N', city: '', companyLogo: 'n.png', gtfsRTUrl: '' };
+  state.uploads.set('logo/fr/newnet/n.png', { bytes: PNG, ext: 'png' });
+  state.groups = [[{ transportLogo: 'assets/icons/transportMode/bus_white.png' }, { lineId: 'N1', lineName: 'N1', lineLogo: { textDisplay: 'N1', color: 'ff0000', textColor: 'ffffff' } }]];
+  state.shapes.loaded = true;
+  state.shapes.features = [{ props: { lineId: 'N1' }, lines: [[[2, 48], [2.1, 48.1]]], raw: null, base: null }];
+  const changes = computeChanges();
+  const trafic = JSON.parse(changes.find((c) => c.path.endsWith('trafic.json')).text);
+  assert.deepEqual(Object.keys(trafic), ['companyId', 'companyName', 'companyLogo', 'shapes', 'lines']);
+  assert.ok(changes.some((c) => c.path === 'logo/fr/newnet/shapes.geojson'));
+  assert.deepEqual(collectProblems().errors, []);
+});

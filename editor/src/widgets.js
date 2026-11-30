@@ -22,10 +22,10 @@ export function logoUrl(value) {
  * Logo path input with an upload button and a preview.
  * `suggest(ext)` returns the default relative path for an uploaded image.
  */
-export function logoField({ value, onChange, suggest }) {
-  const preview = h('img', { class: 'logo-preview', alt: '', hidden: true });
+export function logoField({ value, onChange, suggest, placeholder = 'folder/logo.png' }) {
+  const preview = h('img', { class: 'logo-preview', alt: '', hidden: true, loading: 'lazy' });
   const status = h('span', { class: 'hint' });
-  const input = h('input', { type: 'text', value: value || '', placeholder: 'metro/A.png', 'aria-label': 'Logo path' });
+  const input = h('input', { type: 'text', value: value || '', placeholder, 'aria-label': 'Logo path' });
 
   const refresh = () => {
     const url = logoUrl(input.value);

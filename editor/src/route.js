@@ -1,9 +1,9 @@
 // Links straight to a network, a tab or a line: #/fr-idf/shapes/IDFM%3AC01742
 // (tab: browse, lines, rules, shapes or review). The address follows what you are doing, so it can be shared.
 
-export const TABS = ['browse', 'lines', 'rules', 'shapes', 'review'];
+export const TABS = ['browse', 'lines', 'rules', 'alerts', 'shapes', 'review'];
 
-const RE = /^#\/([a-z]{2}-[a-z0-9-]+)(?:\/(browse|lines|rules|shapes|review))?(?:\/(.+))?$/;
+const RE = /^#\/([a-z]{2}-[a-z0-9-]+)(?:\/(browse|lines|rules|alerts|shapes|review))?(?:\/(.+))?$/;
 
 export function parseHash(hash) {
   const m = RE.exec(hash || '');

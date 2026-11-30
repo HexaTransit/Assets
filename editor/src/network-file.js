@@ -55,8 +55,14 @@ export function patchTrafic(text, updates, companyId) {
     const has = key in entry;
     if (!value) { if (has) { delete entry[key]; changed = true; } }
     else if (!has) { insertKey(entry, key, value); changed = true; }
-    else if (entry[key] !== value) { entry[key] = value; changed = true; }
+    else if (JSON.stringify(entry[key]) !== JSON.stringify(value)) { entry[key] = value; changed = true; }
   }
   if (!changed) return { text: clean, changed: false, reformatted };
   return { text: JSON.stringify(data, null, indent) + end, changed: true, reformatted };
+}
+
+/** The groups of lines (`lines`) of the network, or null when the entry is not found. */
+export function readLines(text, companyId) {
+  const entry = pickEntry(JSON.parse(normalize(text)), companyId);
+  return entry ? (Array.isArray(entry.lines) ? entry.lines : []) : null;
 }
