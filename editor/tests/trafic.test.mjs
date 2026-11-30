@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { readHeader, patchTrafic } from '../src/trafic.js';
+import { readHeader, patchTrafic } from '../src/network-file.js';
 import {
   state, indexRepository, openNetwork, loadTrafic, loadShapes, computeChanges, collectProblems,
 } from '../src/state.js';

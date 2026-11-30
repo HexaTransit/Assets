@@ -59,7 +59,7 @@ export class GitHubError extends Error {
 }
 
 export class GitHub {
-  constructor(token) { this.token = token; }
+  constructor(token) { this.token = token; this.shas = new Map(); }
 
   async api(path, { method = 'GET', body } = {}) {
     const res = await fetch(path.startsWith('http') ? path : API + path, {
@@ -84,20 +84,33 @@ export class GitHub {
   async listFiles() {
     const data = await this.api(`/repos/${CONFIG.repo}/git/trees/${CONFIG.baseBranch}?recursive=1`);
     if (data.truncated) throw new GitHubError('The repository is too large to list; please report this.', 500);
-    return new Set(data.tree.filter((e) => e.type === 'blob').map((e) => e.path));
+    const blobs = data.tree.filter((e) => e.type === 'blob');
+    this.shas = new Map(blobs.map((e) => [e.path, e.sha]));
+    return new Set(this.shas.keys());
   }
 
   /**
-   * Text file of the base branch, or null when it does not exist. Read through the API with the
-   * contributor's token: always fresh, and rate-limited per account (5000/h) instead of per IP address
-   * (raw.githubusercontent.com throttles shared addresses with answers that have no CORS headers,
-   * which browsers report as a bare "NetworkError").
+   * Text file of the base branch, or null when it does not exist.
+   *
+   * Once the repository is listed, files are read by their blob id (git/blobs/<sha>): the address holds no
+   * file name, so content blockers that match words such as "trafic" cannot break it, a file that is not
+   * in the listing costs no request, and everything comes from the same commit. Before the listing, the
+   * contents API is used. Both go through the API with the contributor's token (rate-limited per account,
+   * not per IP address like raw.githubusercontent.com, whose throttling answers have no CORS headers).
    */
   async readText(path) {
-    const encoded = path.split('/').map(encodeURIComponent).join('/');
+    let url;
+    if (this.shas.size) {
+      const sha = this.shas.get(path);
+      if (!sha) return null;
+      url = `${API}/repos/${CONFIG.repo}/git/blobs/${sha}`;
+    } else {
+      const encoded = path.split('/').map(encodeURIComponent).join('/');
+      url = `${API}/repos/${CONFIG.repo}/contents/${encoded}?ref=${encodeURIComponent(CONFIG.baseBranch)}`;
+    }
     let res;
     try {
-      res = await fetch(`${API}/repos/${CONFIG.repo}/contents/${encoded}?ref=${encodeURIComponent(CONFIG.baseBranch)}`, {
+      res = await fetch(url, {
         headers: {
           Accept: 'application/vnd.github.raw+json',
           Authorization: `Bearer ${this.token}`,
@@ -105,7 +118,7 @@ export class GitHub {
         },
       });
     } catch (e) {
-      throw new GitHubError(`Cannot read ${path}: ${e.message}`, 0);
+      throw new GitHubError(`Cannot read ${path}: ${e.message} (a browser extension or a network filter may be blocking api.github.com)`, 0);
     }
     if (res.status === 404) return null;
     if (res.status === 401) throw new GitHubError('Your session expired. Please log in again.', 401);

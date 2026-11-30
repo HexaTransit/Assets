@@ -5,7 +5,7 @@
 // `raw` the original text of the file line, kept while the feature is untouched
 // so that a pull request only shows the lines that really changed.
 
-import { patchTrafic } from './trafic.js';
+import { patchTrafic } from './network-file.js';
 
 export const MAX_SHAPES_BYTES = 5 * 1024 * 1024;
 export const DECIMALS = 5;

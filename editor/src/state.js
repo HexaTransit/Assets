@@ -1,7 +1,7 @@
 import { parseCsv, emptyCsv, serializeCsv } from './csv.js';
 import { logoRepoPath, validateNetwork, validateRows, validateRules } from './validate.js';
 import { parseShapesFile, serializeShapes, traficInfo, validateShapes } from './shapes.js';
-import { HEADER_KEYS, patchTrafic, readHeader } from './trafic.js';
+import { HEADER_KEYS, patchTrafic, readHeader } from './network-file.js';
 import { countryJson, validateCountry } from './country.js';
 
 // The pull request is built from everything done in the session:
