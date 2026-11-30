@@ -71,7 +71,7 @@ export async function launch(repo, { headless = true, viewport = { width: 1280, 
   const log = { requests: [], tiles: 0, failed: [] };
   // A small fake of the GitHub API used to send a pull request (fork, branch, commit, PR, checks).
   const backend = {
-    heads: new Map(), patches: [], commits: [], trees: [], blobs: [], pulls: [], checkRuns: [], statuses: [], comments: [],
+    heads: new Map([['main', 'basecommit0']]), patches: [], commits: [], trees: [], blobs: [], pulls: [], checkRuns: [], statuses: [], comments: [],
     merged: false, closed: false, counter: 0,
   };
   await context.addInitScript(() => { sessionStorage.setItem('assets-editor-token', 'fake-token'); });
