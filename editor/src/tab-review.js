@@ -9,8 +9,10 @@ const list = (items) => items.join(', ');
 export function describe(s, changes) {
   const parts = [];
   if (s.countriesAdded.length) parts.push(`add ${list(s.countriesAdded)}`);
+  if (s.countriesEdited.length) parts.push(`update ${list(s.countriesEdited)}`);
   if (s.networksAdded.length) parts.push(`add ${list(s.networksAdded)}`);
   if (s.networksUpdated.length) parts.push(`update ${list(s.networksUpdated)}`);
+  if (s.networksRenamed.length) parts.push(`rename ${list(s.networksRenamed)}`);
   if (s.networksDeleted.length) parts.push(`remove ${list(s.networksDeleted)}`);
   if (s.countriesDeleted.length) parts.push(`remove ${list(s.countriesDeleted)}`);
   let title = parts.join(', ');
@@ -20,8 +22,8 @@ export function describe(s, changes) {
   const group = (heading, items) => (items.length ? [`**${heading}:** ${list(items.map((i) => `\`${i}\``))}`] : []);
   const body = [
     `### ${title}`, '',
-    ...group('Countries added', s.countriesAdded), ...group('Countries removed', s.countriesDeleted),
-    ...group('Networks added', s.networksAdded), ...group('Networks updated', s.networksUpdated),
+    ...group('Countries added', s.countriesAdded), ...group('Countries updated', s.countriesEdited), ...group('Countries removed', s.countriesDeleted),
+    ...group('Networks added', s.networksAdded), ...group('Networks updated', s.networksUpdated), ...group('Networks renamed', s.networksRenamed),
     ...group('Networks removed', s.networksDeleted), '',
     '<details><summary>Files</summary>', '',
     ...changes.slice(0, 200).map((c) => `- ${c.kind}: \`${c.path}\``),
@@ -55,7 +57,7 @@ export function renderReviewTab(root, ctx) {
     clear(out);
     const step = (t) => { out.textContent = t; };
     try {
-      const slug = (summary.networksUpdated[0] || summary.networksAdded[0] || summary.networksDeleted[0] || summary.countriesAdded[0] || summary.countriesDeleted[0] || 'update');
+      const slug = (summary.networksUpdated[0] || summary.countriesEdited[0] || summary.networksAdded[0] || summary.networksDeleted[0] || summary.countriesAdded[0] || summary.countriesDeleted[0] || 'update');
       const branch = open ? open.branch : `editor/${slug}-${Date.now().toString(36)}`;
       const result = await gh.submit({
         login: state.user.login,

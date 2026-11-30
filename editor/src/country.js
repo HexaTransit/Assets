@@ -94,16 +94,23 @@ export function countryJson({ code, names }) {
   return `${JSON.stringify({ code, flag: code.toUpperCase(), name: names }, null, 2)}\n`;
 }
 
-/** Errors of a country to create. `flagValid` tells whether the flag image is a PNG. */
-export function validateCountry({ code, names, flagValid, shape }, existingCodes) {
+/** Errors of the names of a country ({en: 'Germany', fr: 'Allemagne'}). */
+export function validateNames(names) {
   const errors = [];
-  if (!CODE_RE.test(code || '')) errors.push('code: two lowercase letters (ISO 3166-1, e.g. "de")');
-  else if (existingCodes.has(code)) errors.push(`code: "${code}" already exists`);
   if (!names?.en?.trim()) errors.push('name: the English name is required');
   for (const [lang, n] of Object.entries(names || {})) {
     if (!/^[a-z]{2}$/.test(lang)) errors.push(`name: "${lang}" is not a two-letter language code`);
     else if (!n.trim()) errors.push(`name: the ${lang} name is empty`);
   }
+  return errors;
+}
+
+/** Errors of a country to create. `flagValid` tells whether the flag image is a PNG. */
+export function validateCountry({ code, names, flagValid, shape }, existingCodes) {
+  const errors = [];
+  if (!CODE_RE.test(code || '')) errors.push('code: two lowercase letters (ISO 3166-1, e.g. "de")');
+  else if (existingCodes.has(code)) errors.push(`code: "${code}" already exists`);
+  errors.push(...validateNames(names));
   if (!flagValid) errors.push('flag: a PNG image is required (official proportions)');
   if (!shape) errors.push('outline: generate it from Natural Earth or upload an SVG');
   else { const e = validateShapeSvg(shape); if (e) errors.push(`outline: ${e}`); }

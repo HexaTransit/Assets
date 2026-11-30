@@ -77,8 +77,9 @@ async function main() {
     state.baseShas = new Map(gh.shas);
     await Promise.all(Object.keys(state.countries).map(async (cc) => {
       try {
-        const info = JSON.parse(await gh.readText(`logo/${cc}/country.json`));
-        state.countries[cc].name = info.name?.en || cc;
+        const text = await gh.readText(`logo/${cc}/country.json`);
+        const info = JSON.parse(text);
+        Object.assign(state.countries[cc], { name: info.name?.en || cc, info, text });
       } catch { /* the code is shown instead */ }
     }));
   } catch (e) {

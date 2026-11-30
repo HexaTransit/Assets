@@ -1,7 +1,8 @@
 import { CONFIG } from '../config.js';
 import { h } from './dom.js';
-import { state, networkDir, notify } from './state.js';
+import { state, networkDir, notify, existingPath } from './state.js';
 import { MODES, compileRegex, logoRepoPath, safeFileName, validateImage } from './validate.js';
+import { readImage } from './image.js';
 
 /** Where to show the image of a logo path: a pending upload or the repository. */
 export function logoUrl(value) {
@@ -12,8 +13,9 @@ export function logoUrl(value) {
     up.url ??= URL.createObjectURL(new Blob([up.bytes]));
     return up.url;
   }
-  if (!state.tree.has(path)) return null;
-  return `https://raw.githubusercontent.com/${CONFIG.repo}/${CONFIG.baseBranch}/${path.split('/').map(encodeURIComponent).join('/')}`;
+  const existing = existingPath(path);
+  if (!existing) return null;
+  return `https://raw.githubusercontent.com/${CONFIG.repo}/${CONFIG.baseBranch}/${existing.split('/').map(encodeURIComponent).join('/')}`;
 }
 
 /**
@@ -32,12 +34,14 @@ export function logoField({ value, onChange, suggest }) {
   };
   input.addEventListener('input', () => { onChange(input.value.trim()); status.textContent = ''; refresh(); });
 
-  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/svg+xml,.svg', hidden: true });
   file.addEventListener('change', async () => {
     const f = file.files[0];
     file.value = '';
     if (!f) return;
-    const bytes = new Uint8Array(await f.arrayBuffer());
+    let image;
+    try { image = await readImage(f); } catch (e) { status.textContent = e.message; return; }
+    const { bytes, converted } = image;
     const check = validateImage(bytes);
     if (check.error) { status.textContent = check.error; return; }
     let rel = input.value.trim();
@@ -47,7 +51,7 @@ export function logoField({ value, onChange, suggest }) {
     state.uploads.set(path, { bytes, ext: check.ext });
     input.value = rel;
     onChange(rel);
-    status.textContent = state.tree.has(path) ? 'will replace the existing image' : 'new image';
+    status.textContent = `${converted ? 'converted from SVG · ' : ''}${state.tree.has(path) ? 'will replace the existing image' : 'new image'}`;
     refresh();
     notify();
   });

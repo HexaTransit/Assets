@@ -71,7 +71,7 @@ export async function launch(repo, { headless = true, viewport = { width: 1280, 
   const log = { requests: [], tiles: 0, failed: [] };
   // A small fake of the GitHub API used to send a pull request (fork, branch, commit, PR, checks).
   const backend = {
-    heads: new Map(), patches: [], commits: [], trees: [], pulls: [], checkRuns: [], statuses: [], comments: [],
+    heads: new Map(), patches: [], commits: [], trees: [], blobs: [], pulls: [], checkRuns: [], statuses: [], comments: [],
     merged: false, closed: false, counter: 0,
   };
   await context.addInitScript(() => { sessionStorage.setItem('assets-editor-token', 'fake-token'); });
@@ -94,7 +94,7 @@ export async function launch(repo, { headless = true, viewport = { width: 1280, 
     if (method === 'GET' && path === '/repos/tester/Assets') return json({ full_name: 'tester/Assets' });
     if (method === 'GET' && path.endsWith('/git/commits/basecommit0')) return json({ tree: { sha: 'T0' } });
     if (method === 'POST' && path === '/repos/tester/Assets/git/refs') { backend.heads.set(body.ref.replace('refs/heads/', ''), body.sha); return send(201, {}); }
-    if (method === 'POST' && path.endsWith('/git/blobs')) return send(201, { sha: `blob${++backend.counter}` });
+    if (method === 'POST' && path.endsWith('/git/blobs')) { backend.blobs.push(body); return send(201, { sha: `blob${++backend.counter}` }); }
     if (method === 'POST' && path.endsWith('/git/trees')) { backend.trees.push(body); return send(201, { sha: `tree${++backend.counter}` }); }
     if (method === 'POST' && path.endsWith('/git/commits')) { const sha = `commit${++backend.counter}`; backend.commits.push({ ...body, sha }); return send(201, { sha }); }
     if (method === 'PATCH' && /\/git\/refs\/heads\/(.+)$/.test(path)) {
@@ -125,6 +125,10 @@ export async function launch(repo, { headless = true, viewport = { width: 1280, 
     return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '{}' });
   });
   await context.route('https://raw.githubusercontent.com/**', async (route) => {
+    if (!new URL(route.request().url()).pathname.startsWith('/HexaTransit/Assets/')) {
+      // the Transitous feed lists (public-transport/transitous) and other repositories
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"sources":[]}' });
+    }
     const path = decodeURIComponent(new URL(route.request().url()).pathname.split('/').slice(4).join('/'));
     const file = join(repo, path);
     if (!existsSync(file)) return route.fulfill({ status: 404, body: '' });

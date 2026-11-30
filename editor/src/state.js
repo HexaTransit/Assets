@@ -1,8 +1,8 @@
-import { parseCsv, emptyCsv, serializeCsv } from './csv.js';
-import { logoRepoPath, validateNetwork, validateRows, validateRules } from './validate.js';
+import { parseCsv, emptyCsv, serializeCsv, retargetRows } from './csv.js';
+import { FOLDER_RE, logoRepoPath, validateNetwork, validateRows, validateRules } from './validate.js';
 import { parseShapesFile, serializeShapes, traficInfo, validateShapes } from './shapes.js';
 import { HEADER_KEYS, patchTrafic, readHeader } from './network-file.js';
-import { countryJson, validateCountry } from './country.js';
+import { countryJson, validateCountry, validateNames, validateShapeSvg } from './country.js';
 
 // The pull request is built from everything done in the session:
 //  - `drafts`: one work object per network opened or created (edited lines, rules, feeds, paths…);
@@ -21,6 +21,8 @@ export const state = {
   work: null,                 // network being edited
   drafts: new Map(),          // network id -> work
   newCountries: new Map(),    // code -> {names, flag: Uint8Array|null, shape: string|null}
+  countryEdits: new Map(),    // code of an existing country -> {names, flag: Uint8Array|null, shape: string|null}
+  renames: new Map(),         // id of a renamed network -> its new id
   deletedNetworks: new Set(), // network ids
   deletedCountries: new Set(),// country codes
   baseCommit: null,           // commit of the base branch when the session started
@@ -58,7 +60,20 @@ export const networkDir = (w = state.work) => `logo/${w.net.country}/${w.net.fol
 const countryOfPath = (p) => /^logo\/([a-z]{2})\//.exec(p)?.[1];
 const networkOfPath = (p) => { const m = /^logo\/([a-z]{2})\/([^/]+)\//.exec(p); return m ? `${m[1]}-${m[2]}` : null; };
 export const isDeleted = (path) => state.deletedCountries.has(countryOfPath(path)) || state.deletedNetworks.has(networkOfPath(path));
-export const hasFile = (path) => (state.tree.has(path) && !isDeleted(path)) || state.uploads.has(path);
+/** Path of an existing file of the repository that `path` stands for (a renamed network keeps its files under the old folder). */
+export function existingPath(path) {
+  for (const w of state.drafts.values()) {
+    const from = w.net.renamedFrom;
+    if (!from) continue;
+    const newDir = `${networkDir(w)}/`;
+    if (path.startsWith(newDir)) {
+      const old = `logo/${w.net.country}/${w.net.oldFolder}/${path.slice(newDir.length)}`;
+      return state.tree.has(old) && !isDeleted(old) ? old : null;
+    }
+  }
+  return state.tree.has(path) && !isDeleted(path) ? path : null;
+}
+export const hasFile = (path) => existingPath(path) !== null || state.uploads.has(path);
 
 export function indexRepository(tree) {
   state.tree = tree;
@@ -85,14 +100,15 @@ export function listCountries() {
   const repo = Object.keys(state.countries).filter((cc) => state.tree.has(`logo/${cc}/country.json`));
   const out = repo.map((cc) => ({ code: cc, name: state.countries[cc].name, isNew: false, deleted: state.deletedCountries.has(cc) }));
   for (const [cc, c] of state.newCountries) out.push({ code: cc, name: c.names.en || cc, isNew: true, deleted: false });
+  for (const c of out) { const e = state.countryEdits.get(c.code); if (e) { c.name = e.names.en || c.name; c.edited = true; } }
   return out.sort((a, b) => a.code.localeCompare(b.code));
 }
 
 /** Networks of a country: those of the repository (deleted ones included, marked) and the new ones. */
 export function listNetworks(cc) {
   const repo = state.networks.filter((n) => n.country === cc)
-    .map((n) => ({ ...n, isNew: false, deleted: state.deletedNetworks.has(n.id) || state.deletedCountries.has(cc) }));
-  const fresh = [...state.drafts.values()].filter((w) => w.net.isNew && w.net.country === cc)
+    .map((n) => ({ ...n, isNew: false, deleted: state.deletedNetworks.has(n.id) || state.deletedCountries.has(cc), renamedTo: state.renames.get(n.id) || null }));
+  const fresh = [...state.drafts.values()].filter((w) => (w.net.isNew || w.net.renamedFrom) && w.net.country === cc)
     .map((w) => ({ ...w.net, deleted: false }));
   return [...repo, ...fresh].sort((a, b) => a.folder.localeCompare(b.folder));
 }
@@ -170,8 +186,53 @@ export async function loadShapes(gh) {
   s.loaded = true;
 }
 
+/**
+ * Renames the folder of a network (its id changes: `fr-old` -> `fr-new`). The files move without being read again;
+ * `agency_id` of lines_picto.csv and `companyId` of trafic.json follow. Returns an error message, or null.
+ */
+export async function renameNetwork(gh, id, newFolder) {
+  const [country, ...rest] = id.split('-');
+  const oldFolder = rest.join('-');
+  const newId = `${country}-${newFolder}`;
+  if (!FOLDER_RE.test(newFolder)) return 'Use lowercase letters, digits and dashes.';
+  if (listNetworks(country).some((n) => n.folder === newFolder && !n.deleted)) return `The network ${newId} already exists.`;
+  await openNetwork(gh, country, oldFolder);
+  const w = state.work;
+  if (w.net.isNew || w.net.renamedFrom) return 'Only a network of the repository can be renamed (once).';
+  await loadTrafic(gh);
+  await loadShapes(gh);
+  if (w.shapes.path.startsWith('logo/')) return 'The paths of this network are declared with a full path: rename it by hand.';
+  const oldDir = `logo/${country}/${oldFolder}`;
+  const newDir = `logo/${country}/${newFolder}`;
+  for (const [path, up] of [...state.uploads]) {
+    if (path.startsWith(`${oldDir}/`)) { state.uploads.delete(path); state.uploads.set(`${newDir}/${path.slice(oldDir.length + 1)}`, up); }
+  }
+  state.drafts.delete(id);
+  w.net = { country, folder: newFolder, id: newId, isNew: false, renamedFrom: id, oldFolder };
+  retargetRows(w.csv, newId);
+  state.drafts.set(newId, w);
+  state.renames.set(id, newId);
+  state.work = w;
+  return null;
+}
+
+/** Gives a renamed network its old name back (what was edited after the rename is lost). */
+export function cancelRename(newId) {
+  const w = state.drafts.get(newId);
+  if (!w?.net.renamedFrom) return;
+  const oldDir = `logo/${w.net.country}/${w.net.oldFolder}`;
+  const newDir = networkDir(w);
+  for (const [path, up] of [...state.uploads]) {
+    if (path.startsWith(`${newDir}/`)) { state.uploads.delete(path); state.uploads.set(`${oldDir}/${path.slice(newDir.length + 1)}`, up); }
+  }
+  state.renames.delete(w.net.renamedFrom);
+  state.drafts.delete(newId);
+  if (state.work === w) state.work = null;
+}
+
 export function deleteNetwork(id) {
   const draft = state.drafts.get(id);
+  if (draft?.net.renamedFrom) { const old = draft.net.renamedFrom; cancelRename(id); state.deletedNetworks.add(old); return; }
   state.drafts.delete(id);
   if (!draft?.net.isNew) state.deletedNetworks.add(id);
   if (state.work?.net.id === id) state.work = null;
@@ -185,7 +246,15 @@ export function addCountry(code, names) {
   return state.newCountries.get(code);
 }
 
+/** Changes the names, the flag and / or the outline of an existing country (nothing to change removes the edit). */
+export function editCountry(cc, { names, flag, shape }) {
+  const info = state.countries[cc]?.info;
+  if (info && sameObject(info.name, names) && !flag && !shape) state.countryEdits.delete(cc);
+  else state.countryEdits.set(cc, { names, flag: flag || null, shape: shape || null });
+}
+
 export function deleteCountry(cc) {
+  state.countryEdits.delete(cc);
   for (const [id, w] of [...state.drafts]) if (w.net.country === cc) state.drafts.delete(id);
   if (state.work?.net.country === cc) state.work = null;
   if (state.newCountries.has(cc)) state.newCountries.delete(cc);
@@ -207,6 +276,7 @@ export function cleanRules(rules) {
 }
 
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const sameObject = (a, b) => sameJson(Object.entries(a || {}).sort(), Object.entries(b || {}).sort());
 const json = (value, indent = 2) => `${JSON.stringify(value, null, indent)}\n`;
 
 function referencedLogos(w) {
@@ -224,6 +294,7 @@ function referencedLogos(w) {
 function traficPatch(w) {
   const updates = {};
   if (w.trafic && w.traficBase) for (const k of HEADER_KEYS) if (w.trafic[k] !== w.traficBase[k]) updates[k] = w.trafic[k];
+  if (w.net.renamedFrom) updates.companyId = w.net.id;
   const s = w.shapes;
   if (s.loaded && !s.external && s.features.length && !s.declared) updates.shapes = s.path;
   if (!Object.keys(updates).length) return null;
@@ -282,6 +353,22 @@ function workChanges(w) {
     const up = state.uploads.get(path);
     if (up) changes.push({ path, bytes: up.bytes, kind: state.tree.has(path) ? 'modified' : 'added' });
   }
+
+  if (w.net.renamedFrom) for (const c of changes) if (c.kind === 'modified') c.kind = 'added'; // everything is at a new path
+
+  if (w.net.renamedFrom) {
+    // Every other file of the old folder moves to the new one with its blob id (no download, no re-upload).
+    const oldDir = `logo/${w.net.country}/${w.net.oldFolder}`;
+    const written = new Set(changes.map((c) => c.path));
+    for (const old of filesUnder(`${oldDir}/`)) {
+      const moved = `${dir}/${old.slice(oldDir.length + 1)}`;
+      if (!written.has(moved) && !state.uploads.has(moved)) {
+        const sha = state.baseShas.get(old);
+        if (sha) changes.push({ path: moved, fromSha: sha, kind: 'added', movedFrom: old });
+      }
+      changes.push({ path: old, remove: true, kind: 'removed' });
+    }
+  }
   return changes;
 }
 
@@ -295,6 +382,16 @@ export function computeChanges() {
     add({ path: `logo/${cc}/country.json`, text: countryJson({ code: cc, names: c.names }), kind: 'added' });
     if (c.flag) add({ path: `logo/${cc}/flag.png`, bytes: c.flag, kind: 'added' });
     if (c.shape) add({ path: `logo/${cc}/shape.svg`, text: c.shape, kind: 'added' });
+  }
+  for (const [cc, e] of state.countryEdits) {
+    if (state.deletedCountries.has(cc)) continue;
+    const country = state.countries[cc];
+    if (country?.info && !sameObject(country.info.name, e.names)) {
+      const indent = /^\n?([ \t]+)"/m.exec(country.text || '')?.[1]?.length ?? 2;
+      add({ path: `logo/${cc}/country.json`, text: `${JSON.stringify({ ...country.info, name: e.names }, null, indent)}\n`, kind: 'modified' });
+    }
+    if (e.flag) add({ path: `logo/${cc}/flag.png`, bytes: e.flag, kind: 'modified' });
+    if (e.shape) add({ path: `logo/${cc}/shape.svg`, text: e.shape, kind: 'modified' });
   }
   for (const cc of state.deletedCountries) filesUnder(`logo/${cc}/`).forEach((path) => add({ path, remove: true, kind: 'removed' }));
   for (const id of state.deletedNetworks) {
@@ -336,6 +433,13 @@ function workProblems(w, changes) {
     if (patched?.error) errors.push(`trafic.json: ${patched.error}`);
     else if (patched?.changed && patched.reformatted) warnings.push('trafic.json will be reformatted (its layout is not the usual one)');
   }
+  if (w.net.renamedFrom) {
+    const old = `logo/${w.net.country}/${w.net.oldFolder}/`;
+    const texts = { 'lines_picto.csv': w.original.csv, 'rules.json': w.original.rules, 'transitous.json': w.original.transitous, 'trafic.json': w.traficText };
+    const mentions = Object.entries(texts).filter(([, t]) => typeof t === 'string' && t.includes(old)).map(([n]) => n);
+    if (mentions.length) warnings.push(`${mentions.join(', ')} mention the old folder (${old}): update those paths by hand`);
+    warnings.push(`renamed from ${w.net.renamedFrom}: the app uses the network id (favourites, alerts…); rename a network to fix a mistake, not to restyle it`);
+  }
   return { errors, warnings };
 }
 
@@ -347,6 +451,10 @@ export function collectProblems() {
 
   for (const [cc, c] of state.newCountries) {
     errors.push(...validateCountry({ code: cc, names: c.names, flagValid: Boolean(c.flag), shape: c.shape }, repoCodes).map((e) => `country ${cc}: ${e}`));
+  }
+  for (const [cc, e] of state.countryEdits) {
+    errors.push(...validateNames(e.names).map((m) => `country ${cc}: ${m}`));
+    if (e.shape) { const m = validateShapeSvg(e.shape); if (m) errors.push(`country ${cc}: outline: ${m}`); }
   }
   for (const cc of state.deletedCountries) {
     warnings.push(`country ${cc} will be deleted with its ${state.networks.filter((n) => n.country === cc).length} network(s) and ${countryFileCount(cc)} file(s)`);
@@ -377,9 +485,11 @@ export function summarize(changes = computeChanges()) {
   for (const w of state.drafts.values()) if (workChanges(w).length) nets.set(w.net.id, w.net.isNew ? 'added' : 'updated');
   return {
     countriesAdded: [...state.newCountries.keys()],
+    countriesEdited: [...state.countryEdits.keys()].filter((cc) => !state.deletedCountries.has(cc)),
     countriesDeleted: [...state.deletedCountries],
     networksAdded: [...nets].filter(([, k]) => k === 'added').map(([id]) => id),
-    networksUpdated: [...nets].filter(([, k]) => k === 'updated').map(([id]) => id),
+    networksUpdated: [...nets].filter(([, k]) => k === 'updated').map(([id]) => id).filter((id) => !state.drafts.get(id)?.net.renamedFrom),
+    networksRenamed: [...state.renames].map(([from, to]) => `${from} → ${to}`),
     networksDeleted: [...state.deletedNetworks].filter((id) => !state.deletedCountries.has(id.split('-')[0])),
     files: changes.length,
   };
@@ -399,7 +509,9 @@ export function snapshotState() {
     drafts: [...state.drafts],
     uploads: [...state.uploads].map(([path, up]) => [path, { bytes: up.bytes, ext: up.ext }]),
     newCountries: [...state.newCountries],
+    countryEdits: [...state.countryEdits],
     deletedNetworks: [...state.deletedNetworks],
+    renames: [...state.renames],
     deletedCountries: [...state.deletedCountries],
     current: state.work?.net.id ?? null,
     pr: state.pr,
@@ -412,7 +524,9 @@ export function restoreState(snapshot) {
   state.drafts = new Map(snapshot.drafts);
   state.uploads = new Map(snapshot.uploads);
   state.newCountries = new Map(snapshot.newCountries);
+  state.countryEdits = new Map(snapshot.countryEdits ?? []);
   state.deletedNetworks = new Set(snapshot.deletedNetworks);
+  state.renames = new Map(snapshot.renames ?? []);
   state.deletedCountries = new Set(snapshot.deletedCountries);
   state.baseShas = new Map(snapshot.baseShas);
   state.pr = snapshot.pr ?? null;

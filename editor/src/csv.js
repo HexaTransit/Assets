@@ -56,3 +56,14 @@ export function serializeCsv({ rows, eol, trailingNewline }) {
 export function touch(row) {
   row.raw = null;
 }
+
+/** Points every row at another network (the agency_id column), keeping the text of the rows otherwise. */
+export function retargetRows(csv, networkId) {
+  for (const row of csv.rows) {
+    row.fields[0] = networkId;
+    if (row.raw !== null) {
+      const i = row.raw.indexOf(';');
+      row.raw = i < 0 ? networkId : networkId + row.raw.slice(i);
+    }
+  }
+}

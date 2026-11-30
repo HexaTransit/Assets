@@ -79,3 +79,12 @@ node screens.mjs <path of this repository> <folder for the screenshots>      # l
 branch (state of the base branch + the current work), after checking that the branch still points to the commit the editor
 pushed last. `GitHub.prStatus()` reads the pull request, its check runs, its commit statuses (the `Data ↔ app conformity`
 status of `app-conformity-run.yml`) and the comment of that workflow, which the Review tab shows.
+
+## Images, countries, renames
+
+- `src/image.js`: an SVG chosen as a logo or a flag is drawn on a canvas through an `<img>` (its scripts never run) and sent as a
+  PNG of 512 px; SVG with `<script>`, `<foreignObject>`, `on…=` handlers or `javascript:` is refused.
+- Editing a country writes `country.json` with its own layout (other keys kept), and replaces `flag.png` / `shape.svg` only when given.
+- Renaming a network (`renameNetwork`) re-keys its draft, rewrites `agency_id` (text of untouched rows kept) and `companyId`, and
+  moves every other file with its blob id (`fromSha` entries of the git tree: nothing is downloaded or uploaded again). The old
+  folder is removed, uploads follow, and files found under the old folder still count as existing for the checks and previews.

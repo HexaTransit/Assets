@@ -235,3 +235,93 @@ test('files that changed on the base branch since the draft are found', () => {
   assert.deepEqual(staleFiles(new Map([['logo/fr/x/lines_picto.csv', 'old'], ['logo/fr/x/metro/B.png', 'appeared']])), ['logo/fr/x/metro/B.png'],
     'a file added upstream meanwhile would be overwritten too');
 });
+
+// ---- Countries: edit ----
+
+import { editCountry, renameNetwork, cancelRename } from '../src/state.js';
+
+test('editing a country: country.json keeps its other keys and layout, flag and outline are replaced', () => {
+  reset();
+  state.countries.fr.info = { code: 'fr', flag: 'FR', name: { fr: 'France', en: 'France' } };
+  state.countries.fr.text = '{\n  "code": "fr",\n  "flag": "FR",\n  "name": {\n    "fr": "France",\n    "en": "France"\n  }\n}\n';
+  editCountry('fr', { names: { fr: 'France', en: 'France' } });
+  assert.deepEqual(computeChanges(), [], 'same names, nothing else: no edit');
+  assert.equal(state.countryEdits.size, 0);
+  editCountry('fr', { names: { fr: 'France', en: 'France', de: 'Frankreich' }, flag: PNG, shape: '<svg viewBox="0 0 1 1"><path d="M0 0"/></svg>' });
+  const changes = computeChanges();
+  assert.deepEqual(changes.map((c) => [c.path, c.kind]), [['logo/fr/country.json', 'modified'], ['logo/fr/flag.png', 'modified'], ['logo/fr/shape.svg', 'modified']]);
+  assert.equal(changes[0].text, '{\n  "code": "fr",\n  "flag": "FR",\n  "name": {\n    "fr": "France",\n    "en": "France",\n    "de": "Frankreich"\n  }\n}\n');
+  assert.deepEqual(collectProblems().errors, []);
+  assert.deepEqual(summarize().countriesEdited, ['fr']);
+  assert.equal(listCountries().find((c) => c.code === 'fr').edited, true);
+  editCountry('fr', { names: { fr: 'France' } });
+  assert.match(collectProblems().errors.join('\n'), /English name is required/);
+  deleteCountry('fr');
+  assert.equal(state.countryEdits.size, 0, 'deleting the country drops its edits');
+});
+
+// ---- Networks: rename ----
+
+function renameRepo() {
+  reset();
+  const files = {
+    'logo/fr/x/lines_picto.csv': CSV, 'logo/fr/x/transitous.json': '{"feeds":["fr-x"]}\n',
+    'logo/fr/x/trafic.json': '{\n  "companyId": "fr-x",\n  "companyLogo": "metro/A.png",\n  "lines": []\n}\n',
+  };
+  state.baseShas = new Map(TREE.map((p, i) => [p, `sha${i}`]));
+  return { readText: async (p) => files[p] ?? null, shas: new Map(state.baseShas) };
+}
+
+test('rename a network: files move by blob id, ids follow, the old folder goes', async () => {
+  const gh = renameRepo();
+  assert.equal(await renameNetwork(gh, 'fr-x', 'xx'), null);
+  assert.equal(state.net.id, 'fr-xx');
+  const changes = computeChanges();
+  const by = (p) => changes.find((c) => c.path === p);
+  assert.match(by('logo/fr/xx/lines_picto.csv').text, /\nfr-xx;1;A;metro\/A\.png;SUBWAY;0;0\n/);
+  assert.equal(JSON.parse(by('logo/fr/xx/trafic.json').text).companyId, 'fr-xx');
+  assert.equal(by('logo/fr/xx/metro/A.png').fromSha, `sha${TREE.indexOf('logo/fr/x/metro/A.png')}`);
+  assert.equal(by('logo/fr/xx/transitous.json').fromSha, `sha${TREE.indexOf('logo/fr/x/transitous.json')}`);
+  for (const old of ['lines_picto.csv', 'transitous.json', 'metro/A.png']) assert.equal(by(`logo/fr/x/${old}`).remove, true);
+  assert.ok(changes.filter((c) => !c.remove).every((c) => c.kind === 'added'));
+  assert.deepEqual(collectProblems().errors, []);
+  assert.deepEqual(summarize().networksRenamed, ['fr-x → fr-xx']);
+  const nets = listNetworks('fr');
+  assert.equal(nets.find((n) => n.id === 'fr-x').renamedTo, 'fr-xx');
+  assert.ok(nets.some((n) => n.id === 'fr-xx'));
+  assert.equal(hasFile('logo/fr/xx/metro/A.png'), true, 'logos are found through the old folder');
+});
+
+test('rename: an image uploaded before the rename follows it, refused names are explained', async () => {
+  const gh = renameRepo();
+  state.uploads.set('logo/fr/x/bus/N.png', { bytes: PNG, ext: 'png' });
+  assert.match(await renameNetwork(gh, 'fr-x', 'Bad Name'), /lowercase/);
+  assert.match(await renameNetwork(gh, 'fr-x', 'y'), /already exists/);
+  assert.equal(await renameNetwork(gh, 'fr-x', 'xx'), null);
+  assert.ok(state.uploads.has('logo/fr/xx/bus/N.png') && !state.uploads.has('logo/fr/x/bus/N.png'));
+  assert.match(await renameNetwork(gh, 'fr-xx', 'zz'), /Only a network of the repository/);
+});
+
+test('rename: undo, and deleting a renamed network deletes the old folder', async () => {
+  const gh = renameRepo();
+  await renameNetwork(gh, 'fr-x', 'xx');
+  state.uploads.set('logo/fr/xx/bus/N.png', { bytes: PNG, ext: 'png' });
+  cancelRename('fr-xx');
+  assert.deepEqual(computeChanges(), []);
+  assert.ok(state.uploads.has('logo/fr/x/bus/N.png'));
+  assert.equal(state.renames.size, 0);
+  await renameNetwork(gh, 'fr-x', 'xx');
+  deleteNetwork('fr-xx');
+  assert.ok(state.deletedNetworks.has('fr-x') && state.renames.size === 0);
+  assert.ok(computeChanges().every((c) => c.remove && c.path.startsWith('logo/fr/x/')));
+});
+
+test('a renamed network and its paths survive a snapshot', async () => {
+  const gh = renameRepo();
+  await renameNetwork(gh, 'fr-x', 'xx');
+  const before = JSON.stringify(computeChanges().map((c) => [c.path, c.kind, c.fromSha ?? null, c.text ?? null]));
+  const snap = structuredClone(snapshotState());
+  reset();
+  assert.equal(restoreState(snap), true);
+  assert.equal(JSON.stringify(computeChanges().map((c) => [c.path, c.kind, c.fromSha ?? null, c.text ?? null])), before);
+});
