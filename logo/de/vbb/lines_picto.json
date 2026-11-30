@@ -1,0 +1,10 @@
+agency_id;line_id;lineName;logoPath;type;isPriority;darkMode
+de-berlin;17512_400;U1;metro/U1.png;SUBWAY;0;0
+de-berlin;17514_400;U2;metro/U2.png;SUBWAY;0;0
+de-berlin;17515_400;U3;metro/U3.png;SUBWAY;0;0
+de-berlin;17516_400;U4;metro/U4.png;SUBWAY;0;0
+de-berlin;17518_400;U5;metro/U5.png;SUBWAY;0;0
+de-berlin;17521_400;U6;metro/U6.png;SUBWAY;0;0
+de-berlin;17523_400;U7;metro/U7.png;SUBWAY;0;0
+de-berlin;17525_400;U8;metro/U8.png;SUBWAY;0;0
+de-berlin;17526_400;U9;metro/U9.png;SUBWAY;0;0
