@@ -90,6 +90,7 @@ export async function launch(repo, { headless = true, viewport = { width: 1280, 
       const sha = backend.heads.get(decodeURIComponent(path.split('/heads/')[1]));
       return sha ? json({ object: { sha } }) : send(404, { message: 'Not Found' });
     }
+    if (method === 'POST' && path.endsWith('/merge-upstream')) return json({ message: 'Successfully fetched and fast-forwarded from upstream.' });
     if (method === 'POST' && path.endsWith('/forks')) return send(202, {});
     if (method === 'GET' && path === '/repos/tester/Assets') return json({ full_name: 'tester/Assets' });
     if (method === 'GET' && path.endsWith('/git/commits/basecommit0')) return json({ tree: { sha: 'T0' } });

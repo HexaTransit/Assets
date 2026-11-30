@@ -190,6 +190,10 @@ export class GitHub {
       }
     }
     if (!ready) throw new GitHubError('Your fork is still being created, please try again in a minute.', 504);
+    // An older fork lags behind the base repository: the branch would start from a commit it does not have.
+    // Best effort (already up to date, or diverged: the error of the next calls then tells what is wrong).
+    onStep('Updating your fork…');
+    await this.api(`/repos/${forkRepo}/merge-upstream`, { method: 'POST', body: { branch: CONFIG.baseBranch } }).catch(() => {});
 
     const upstream = await this.api(`/repos/${CONFIG.repo}/git/ref/heads/${CONFIG.baseBranch}`);
     const baseSha = upstream.object.sha;
