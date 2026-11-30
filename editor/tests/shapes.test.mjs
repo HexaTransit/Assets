@@ -158,3 +158,51 @@ test('remove a segment, simplify a path, revert a line to the file', () => {
   const fresh = setLinePath(features, 'Z', [[[1, 1], [1.1, 1.1]]]).feature;
   assert.equal(revertFeature(fresh), false, 'a line added in this session has nothing to go back to');
 });
+
+// ---- Editing points ----
+
+import { moveVertex, insertVertex, deleteVertex, addSegment, createHistory } from '../src/shapes.js';
+
+test('move, insert and delete a point (rounded to 5 decimals)', () => {
+  const features = parseShapesFile(FILE);
+  const a = features[0];
+  moveVertex(a, 0, 1, [2.0012345678, 48.0019999999]);
+  assert.deepEqual(a.lines[0][1], [2.00123, 48.002]);
+  assert.equal(a.raw, null);
+  insertVertex(a, 0, 0, [2.0005, 48.0005]);
+  assert.deepEqual(a.lines[0].map((p) => p[0]), [2, 2.0005, 2.00123, 2.002]);
+  assert.equal(deleteVertex(a, 0, 1), true);
+  assert.equal(a.lines[0].length, 3);
+  assert.equal(deleteVertex(a, 1, 0), false, 'a segment of two points is kept');
+  assert.equal(a.lines[1].length, 2);
+  assert.equal(features[1].raw !== null, true, 'other lines untouched');
+});
+
+test('draw a new segment', () => {
+  const a = parseShapesFile(FILE)[0];
+  assert.equal(addSegment(a, [[7, 47], [7.00000001, 47.000000001]]), -1, 'two identical points after rounding');
+  assert.equal(a.lines.length, 2);
+  assert.equal(addSegment(a, [[7, 47], [7, 47], [7.1, 47.1]]), 2);
+  assert.deepEqual(a.lines[2], [[7, 47], [7.1, 47.1]]);
+});
+
+test('undo and redo the edits of a line', () => {
+  const features = parseShapesFile(FILE);
+  const a = features[0];
+  const history = createHistory(a);
+  assert.equal(history.canUndo, false);
+  history.checkpoint(); moveVertex(a, 0, 0, [9, 9]);
+  history.checkpoint(); deleteVertex(a, 0, 1);
+  history.checkpoint(); addSegment(a, [[1, 1], [2, 2]]);
+  assert.equal(a.lines.length, 3);
+  assert.equal(history.undo(), true);
+  assert.equal(a.lines.length, 2);
+  assert.equal(history.undo() && history.undo(), true);
+  assert.equal(history.canUndo, false);
+  assert.equal(history.undo(), false);
+  assert.equal(serializeShapes(features).includes('[[2,48],[2.001,48.001],[2.002,48]]'), true, 'back to the file');
+  assert.equal(history.redo(), true);
+  assert.deepEqual(a.lines[0][0], [9, 9]);
+  history.checkpoint(); moveVertex(a, 0, 0, [8, 8]);
+  assert.equal(history.canRedo, false, 'a new edit drops the redo stack');
+});

@@ -1,5 +1,6 @@
 import { h, svg, clear, append } from './dom.js';
 import { icon } from './icons.js';
+import { mapEditor } from './map-editor.js';
 import { state, loadShapes, notify } from './state.js';
 import {
   countPoints, edited, featureLengthKm, guessLineId, isColor, lineLengthKm, parseImport,
@@ -7,11 +8,16 @@ import {
 } from './shapes.js';
 
 let selected = null; // lineId being edited (it may have no path yet)
+let mapMode = false; // the preview is the map editor of the selected line
+let mapEd = null;
+
+function destroyMap() { if (mapEd) { mapEd.destroy(); mapEd = null; } }
 
 const segmentColor = (i) => `hsl(${(i * 67) % 360} 75% 55%)`;
 const km = (n) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
 
 export function renderShapesTab(root, ctx) {
+  destroyMap();
   clear(root);
   if (!state.net) { root.append(h('p', { class: 'hint' }, 'Choose a network first.')); return; }
   const s = state.shapes;
@@ -49,7 +55,7 @@ export function renderShapesTab(root, ctx) {
 
   const select = (id) => { selected = id === selected ? null : id; draw(); if (selected) detail.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); };
 
-  const draw = () => {
+  const drawTable = () => {
     clear(list);
     for (const f of s.features) {
       const id = String(f.props.lineId ?? '');
@@ -73,11 +79,37 @@ export function renderShapesTab(root, ctx) {
     const missing = [...s.ids].filter(([id]) => !featureOf(id));
     summary.textContent = `${s.features.length} line path(s); ${missing.length} line(s) of trafic.json without a path.`;
     drawMissing(missing);
+  };
+
+  const drawDetail = () => {
+    clear(detail);
+    if (selected) detail.append(lineDetail(selected));
+  };
+
+  const drawPreview = () => {
+    if (!selected) mapMode = false;
+    if (mapMode) {
+      if (!mapEd || mapEd.lineId !== selected) {
+        destroyMap();
+        clear(preview);
+        mapEd = mapEditor({
+          lineId: selected,
+          getFeature: () => featureOf(selected),
+          createWithSegment: (points) => setLinePath(s.features, selected, [points], { mode: 'append', tolerance: 0, name: s.ids.get(selected) || '' }).feature,
+          others: s.features.filter((f) => String(f.props.lineId) !== selected),
+          onChange: () => { notify(); drawTable(); drawDetail(); },
+        });
+        preview.append(mapEd.element);
+        mapEd.start();
+      } else mapEd.refresh();
+      return;
+    }
+    destroyMap();
     clear(preview);
     preview.append(drawMap(s.features, selected));
-    clear(detail);
-    if (selected) detail.append(lineDetail(selected, draw));
   };
+
+  const draw = () => { drawTable(); drawPreview(); drawDetail(); };
 
   const drawMissing = (missing) => {
     clear(missingBox);
@@ -123,6 +155,7 @@ export function renderShapesTab(root, ctx) {
     const segments = f ? h('ul', { class: 'plain segments' }, f.lines.map((l, i) => h('li', {},
       h('span', { class: 'swatch', style: `background:${segmentColor(i)};color:#000` }, String(i + 1)),
       ` ${l.length} pts · ${km(lineLengthKm(l))} km `,
+      mapMode ? h('button', { type: 'button', class: 'small', onclick: () => mapEd?.setActive(i) }, icon('map', 13), 'Edit points') : null,
       f.lines.length > 1
         ? h('button', { type: 'button', class: 'small danger', onclick: () => { removeSegment(f, i); notify(); draw(); } }, icon('trash', 13), 'Remove')
         : null))) : null;
@@ -133,9 +166,12 @@ export function renderShapesTab(root, ctx) {
         ? h('p', { class: 'hint' }, `${f.lines.length} segment(s) · ${countPoints(f.lines)} points · ${km(featureLengthKm(f))} km`
           + (f.raw === null && f.base ? ' · edited' : ''))
         : h('p', { class: 'hint' }, 'This line has no path yet: import one below.'),
+      h('div', { class: 'row' },
+        h('button', { type: 'button', class: mapMode ? '' : 'primary', onclick: () => { mapMode = !mapMode; draw(); } },
+          icon('map', 16), mapMode ? 'Back to the overview' : 'Edit points on a map')),
       segments,
       h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'primary', onclick: () => pick('replace') }, icon('upload', 16), f ? 'Replace the path…' : 'Import a path…'),
+        h('button', { type: 'button', class: mapMode ? '' : 'primary', onclick: () => pick('replace') }, icon('upload', 16), f ? 'Replace the path…' : 'Import a path…'),
         f ? h('button', { type: 'button', onclick: () => pick('append') }, icon('plus', 16), 'Add segments…') : null, file),
       h('div', { class: 'row' },
         h('label', {}, 'Simplify to about ', tolerance, ' m'),

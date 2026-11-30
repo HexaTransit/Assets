@@ -9,4 +9,11 @@ export const CONFIG = {
   // Endpoint that exchanges the OAuth code for a token: token.php (same server)
   // or the address of the Cloudflare Worker + /token. See editor/README.md.
   tokenUrl: 'token.php',
+  // Background of the map editor (Shapes tab). The tile server must be allowed by img-src in index.html.
+  // The default is the OpenStreetMap standard layer: light, interactive use only (see its tile usage policy).
+  tiles: {
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+    maxZoom: 19,
+  },
 };

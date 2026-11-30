@@ -43,3 +43,22 @@ followed by `/token`, and add its origin to `connect-src` in `index.html`.
   The token stays in the contributor's browser tab (`sessionStorage`) and expires.
 - Neither option stores or logs a token.
 - Tests: `node --test editor/tests/*.test.mjs`.
+
+## Map editor (Shapes tab)
+
+- [Leaflet](https://leafletjs.com) 1.9.4 (BSD-2, see `vendor/leaflet/LICENSE`) is vendored in `vendor/leaflet/`: no script is
+  loaded from a third-party site.
+- The background map comes from `CONFIG.tiles` in `config.js` (default: the OpenStreetMap standard layer, with its attribution).
+  That server is allowed by `img-src` in `index.html`: change both together to use another provider. The OpenStreetMap
+  [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) allows light, interactive use like this one; a
+  provider with a key or a self-hosted server is the answer if usage grows. Tiles are only requested when a map is open.
+
+## Browser tests
+
+`tests/e2e/` drives the real editor in Chrome (GitHub, Transitous and the tiles are answered locally from the files of this
+repository), by hand and not in the CI:
+
+```sh
+cd editor/tests/e2e && npm install
+node map-edit.mjs <path of this repository> <folder for the screenshots>
+```

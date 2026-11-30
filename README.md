@@ -251,6 +251,8 @@ and opens the pull request for you. The usual checks (including the app conformi
   `generate_line_shapes.py`.
 - Network identity: name, city, logo and alerts URL of a network (the header of its `trafic.json`; only the
   changed lines appear in the pull request).
+- Map editor: "Edit points on a map" on a line shows it over a map: drag a point to move it, click or drag a handle
+  between two points to add one, right-click a point to delete it, draw a new segment, undo and redo.
 - Networks and countries: create or delete a network, or a whole country (code, names, flag and an outline
   generated from Natural Earth, like `generate_country_shape.py`). Deletions are listed in the review and can be
   undone before you submit.
