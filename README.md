@@ -253,6 +253,9 @@ and opens the pull request for you. The usual checks (including the app conformi
   changed lines appear in the pull request).
 - Map editor: "Edit points on a map" on a line shows it over a map: drag a point to move it, click or drag a handle
   between two points to add one, right-click a point to delete it, draw a new segment, undo and redo.
+- Logos can be SVG: they are drawn on a canvas and sent as a 512 px PNG (an SVG with scripts is refused).
+- Edit an existing country (names, flag, outline) and rename a network folder (its files move without being re-uploaded;
+  `agency_id` and `companyId` follow; rename a network to fix a mistake: the app uses its id for favourites and alerts).
 - Networks and countries: create or delete a network, or a whole country (code, names, flag and an outline
   generated from Natural Earth, like `generate_country_shape.py`). Deletions are listed in the review and can be
   undone before you submit.

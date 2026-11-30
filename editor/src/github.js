@@ -193,6 +193,7 @@ export class GitHub {
     const tree = [];
     for (const c of changes) {
       if (c.remove) { tree.push({ path: c.path, mode: '100644', type: 'blob', sha: null }); continue; }
+      if (c.fromSha) { tree.push({ path: c.path, mode: '100644', type: 'blob', sha: c.fromSha }); continue; }
       const blob = await this.api(`/repos/${forkRepo}/git/blobs`, {
         method: 'POST',
         body: c.bytes ? { content: toBase64(c.bytes), encoding: 'base64' } : { content: c.text, encoding: 'utf-8' },

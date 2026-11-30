@@ -2,17 +2,18 @@ import { CONFIG } from '../config.js';
 import { h, svg, append, clear } from './dom.js';
 import { icon } from './icons.js';
 import {
-  state, notify, openNetwork, createNetwork, deleteNetwork, restoreNetwork, deleteCountry, restoreCountry,
-  addCountry, listCountries, listNetworks, networkFileCount, countryFileCount, computeChanges, loadTrafic,
+  state, notify, openNetwork, createNetwork, deleteNetwork, restoreNetwork, renameNetwork, cancelRename, deleteCountry, restoreCountry,
+  addCountry, editCountry, listCountries, listNetworks, networkFileCount, countryFileCount, computeChanges, loadTrafic,
 } from './state.js';
 import { listFeeds } from './transitous.js';
 import { FOLDER_RE, safeFileName, validateImage } from './validate.js';
 import { logoField } from './widgets.js';
-import { NE_SOURCE, CODE_RE, findCountryFeature, generateShape, validateCountry, validateShapeSvg } from './country.js';
+import { readImage } from './image.js';
+import { NE_SOURCE, CODE_RE, findCountryFeature, generateShape, validateCountry, validateNames, validateShapeSvg } from './country.js';
 
 let selected = null;   // country code whose networks are shown
 let query = '';
-let adding = false;    // the "new country" form is open
+let adding = false;    // the country form is open: true to add a country, a country code to edit it
 let naturalEarth = null;
 
 const raw = (path) => `https://raw.githubusercontent.com/${CONFIG.repo}/${CONFIG.baseBranch}/${path}`;
@@ -32,7 +33,7 @@ export function renderBrowseTab(root, ctx) {
     h('p', { class: 'hint' }, 'Pick a network to edit, create a new one, or add or remove a whole country. Everything you do is collected in one pull request, which you review at the end.'),
     h('div', { class: 'search' }, icon('search'), search),
     countryTiles(countries, root, ctx),
-    adding ? countryForm(root, ctx) : null,
+    adding ? countryForm(root, ctx, typeof adding === 'string' ? adding : null) : null,
     selected ? networkTiles(selected, countries, root, ctx) : null,
     state.work ? networkSettings(root, ctx) : null,
   );
@@ -62,13 +63,18 @@ function countryTiles(countries, root, ctx) {
     h('div', { class: 'name' }, flagImage(c), c.name),
     h('div', { class: 'meta' }, `${c.code.toUpperCase()} · ${nets} network${nets === 1 ? '' : 's'}`,
       c.isNew ? h('span', { class: 'pill new' }, 'new') : null,
+      c.edited ? h('span', { class: 'pill edited' }, 'edited') : null,
       c.deleted ? h('span', { class: 'pill gone' }, ' deleted') : null),
     h('div', { class: 'actions' }, c.deleted
       ? h('button', { type: 'button', class: 'small', title: 'Undo', onclick: (e) => { e.stopPropagation(); restoreCountry(c.code); notify(); renderBrowseTab(root, ctx); } }, icon('undo', 14), 'Undo')
-      : h('button', {
+      : [c.isNew ? null : h('button', {
+        type: 'button', class: 'small ghost', title: `Edit ${c.name}`, 'aria-label': `Edit ${c.name}`,
+        onclick: (e) => { e.stopPropagation(); adding = c.code; renderBrowseTab(root, ctx); },
+      }, icon('pencil', 15)),
+      h('button', {
         type: 'button', class: 'small danger ghost', title: `Delete ${c.name}`, 'aria-label': `Delete ${c.name}`,
         onclick: (e) => { e.stopPropagation(); deleteCountry(c.code); notify(); renderBrowseTab(root, ctx); },
-      }, icon('trash', 15))));
+      }, icon('trash', 15))]));
   });
   tiles.push(h('button', {
     type: 'button', class: 'tile add', onclick: () => { adding = true; renderBrowseTab(root, ctx); },
@@ -101,10 +107,34 @@ function networkTiles(cc, countries, root, ctx) {
         },
       }, icon('plus', 16), 'Create network')));
 
+  const renameInput = h('input', { type: 'text', class: 'wide', 'aria-label': 'New folder name' });
+  const renameNote = h('p', { class: 'err', role: 'status' });
+  let renaming = null;
+  const renameForm = h('div', { class: 'card', hidden: true },
+    h('h3', {}, 'Rename a network'),
+    h('p', { class: 'hint' }, 'The files move to the new folder and the id changes everywhere (',
+      h('code', {}, 'agency_id'), ' of lines_picto.csv, ', h('code', {}, 'companyId'), ' of trafic.json). The app uses this id for favourites and alerts: rename a network to fix a mistake, not to restyle it.'),
+    h('div', { class: 'row' }, renameInput,
+      h('button', {
+        type: 'button', class: 'primary',
+        onclick: async () => {
+          renameNote.textContent = '';
+          ctx.setBusy(true);
+          let error;
+          try { error = await renameNetwork(ctx.gh, renaming, renameInput.value.trim()); } catch (e) { error = e.message; }
+          ctx.setBusy(false);
+          if (error) { renameNote.textContent = error; return; }
+          notify();
+          ctx.onOpened();
+        },
+      }, icon('pencil', 16), 'Rename'),
+      h('button', { type: 'button', onclick: () => { renameForm.hidden = true; } }, 'Cancel')),
+    renameNote);
+
   const tiles = nets.map((n) => {
     const edited = !n.deleted && changes.some((c) => c.path.startsWith(`logo/${n.country}/${n.folder}/`));
     const open = async () => {
-      if (n.deleted) return;
+      if (n.deleted || n.renamedTo) return;
       ctx.setBusy(true);
       try {
         if (n.isNew) createNetwork(n.country, n.folder); else await openNetwork(ctx.gh, n.country, n.folder);
@@ -114,27 +144,35 @@ function networkTiles(cc, countries, root, ctx) {
       ctx.onOpened();
     };
     return h('div', {
-      class: `tile${state.net?.id === n.id ? ' active' : ''}${n.deleted ? ' deleted' : ''}`, role: 'button', tabindex: n.deleted ? -1 : 0,
+      class: `tile${state.net?.id === n.id ? ' active' : ''}${n.deleted || n.renamedTo ? ' deleted' : ''}`, role: 'button', tabindex: n.deleted || n.renamedTo ? -1 : 0,
       onclick: open, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } },
     },
     h('div', { class: 'name' }, icon('folder', 16), n.folder),
     h('div', { class: 'meta' }, n.id,
       n.isNew ? h('span', { class: 'pill new' }, 'new') : null,
-      edited && !n.isNew ? h('span', { class: 'pill edited' }, 'edited') : null,
+      n.renamedFrom ? h('span', { class: 'pill new' }, `renamed from ${n.renamedFrom}`) : null,
+      n.renamedTo ? h('span', { class: 'pill gone' }, `renamed → ${n.renamedTo}`) : null,
+      edited && !n.isNew && !n.renamedFrom && !n.renamedTo ? h('span', { class: 'pill edited' }, 'edited') : null,
       n.deleted ? h('span', { class: 'pill gone' }, 'deleted') : null),
-    h('div', { class: 'actions' }, n.deleted
+    h('div', { class: 'actions' }, n.renamedTo
+      ? h('button', { type: 'button', class: 'small', onclick: (e) => { e.stopPropagation(); cancelRename(n.renamedTo); notify(); renderBrowseTab(root, ctx); } }, icon('undo', 14), 'Undo')
+      : n.deleted
       ? (state.deletedCountries.has(cc) ? null
         : h('button', { type: 'button', class: 'small', onclick: (e) => { e.stopPropagation(); restoreNetwork(n.id); notify(); renderBrowseTab(root, ctx); } }, icon('undo', 14), 'Undo'))
-      : h('button', {
+      : [n.isNew || n.renamedFrom ? null : h('button', {
+        type: 'button', class: 'small ghost', 'aria-label': `Rename ${n.id}`, title: 'Rename the folder',
+        onclick: (e) => { e.stopPropagation(); renaming = n.id; renameInput.value = n.folder; renameNote.textContent = ''; renameForm.hidden = false; renameInput.focus(); },
+      }, icon('pencil', 15)),
+      h('button', {
         type: 'button', class: 'small danger ghost', 'aria-label': `Delete ${n.id}`, title: n.isNew ? 'Discard' : `Delete (${networkFileCount(n.id)} files)`,
         onclick: (e) => { e.stopPropagation(); deleteNetwork(n.id); notify(); renderBrowseTab(root, ctx); },
-      }, icon('trash', 15))));
+      }, icon('trash', 15))]));
   });
   tiles.push(h('button', { type: 'button', class: 'tile add', onclick: () => { form.hidden = !form.hidden; if (!form.hidden) newName.focus(); } }, icon('plus'), 'New network'));
 
   return h('section', {},
     h('h3', {}, `Networks in ${country.name}`),
-    h('div', { class: 'tiles' }, tiles), form);
+    h('div', { class: 'tiles' }, tiles), form, renameForm);
 }
 
 // ---- Network settings -------------------------------------------------------
@@ -234,29 +272,36 @@ function outlinePreview(text) {
   return svg('svg', { viewBox: box, class: 'outline-preview', role: 'img', 'aria-label': 'Outline preview' }, svg('path', { d, fill: 'currentColor' }));
 }
 
-function countryForm(root, ctx) {
-  const draft = { code: '', names: { en: '' }, extra: [], flag: null, shape: null };
+function countryForm(root, ctx, editCode = null) {
+  const info = editCode ? state.countries[editCode].info : null;
+  const draft = {
+    code: editCode || '', names: { en: info?.name?.en || '' }, flag: null, shape: null,
+    extra: info ? Object.entries(info.name || {}).filter(([k]) => k !== 'en').map(([k, v]) => [k, v]) : [],
+  };
   const status = h('p', { class: 'hint', role: 'status' });
-  const code = h('input', { type: 'text', maxlength: '2', placeholder: 'de', class: 'short mono', 'aria-label': 'Country code' });
-  const en = h('input', { type: 'text', placeholder: 'Germany', 'aria-label': 'English name' });
+  const code = h('input', { type: 'text', maxlength: '2', placeholder: 'de', class: 'short mono', 'aria-label': 'Country code', value: draft.code, disabled: Boolean(editCode) });
+  const en = h('input', { type: 'text', placeholder: 'Germany', 'aria-label': 'English name', value: draft.names.en });
   const extra = h('div', { class: 'grid2' });
   const preview = h('div', { class: 'row' });
   const flagBox = h('div', { class: 'row' });
-  const submit = h('button', { type: 'button', class: 'primary', disabled: true }, icon('check', 16), 'Add this country');
+  const submit = h('button', { type: 'button', class: 'primary', disabled: true }, icon('check', 16), editCode ? 'Save the changes' : 'Add this country');
 
   const names = () => {
     const out = { en: en.value.trim() };
     for (const [lang, n] of draft.extra) if (lang.trim() || n.trim()) out[lang.trim().toLowerCase()] = n.trim();
     return out;
   };
-  const errors = () => validateCountry({ code: code.value.trim().toLowerCase(), names: names(), flagValid: Boolean(draft.flag), shape: draft.shape },
-    new Set(listCountries().map((c) => c.code)));
+  const errors = () => (editCode
+    ? [...validateNames(names()), ...(draft.shape ? [validateShapeSvg(draft.shape)].filter(Boolean).map((m) => `outline: ${m}`) : [])]
+    : validateCountry({ code: code.value.trim().toLowerCase(), names: names(), flagValid: Boolean(draft.flag), shape: draft.shape },
+    new Set(listCountries().map((c) => c.code))));
   const refresh = () => {
     const e = errors();
     submit.disabled = e.length > 0;
-    status.textContent = e.length ? e[0] : 'Ready to add.';
+    status.textContent = e.length ? e[0] : editCode ? 'Ready to save.' : 'Ready to add.';
     clear(preview);
     if (draft.shape) { const p = outlinePreview(draft.shape); if (p) preview.append(p); }
+    else if (editCode) preview.append(h('img', { class: 'outline-preview', alt: 'Current outline', src: raw(`logo/${editCode}/shape.svg`) }), h('span', { class: 'hint' }, 'current outline'));
   };
   [code, en].forEach((el) => el.addEventListener('input', refresh));
 
@@ -268,21 +313,28 @@ function countryForm(root, ctx) {
       h('button', { type: 'button', class: 'small danger ghost', 'aria-label': 'Remove', onclick: () => { draft.extra.splice(i, 1); drawExtra(); refresh(); } }, icon('x', 14)))));
   };
 
-  const flagFile = h('input', { type: 'file', accept: 'image/png', hidden: true });
+  const flagFile = h('input', { type: 'file', accept: 'image/png,image/svg+xml,.svg', hidden: true });
   flagFile.addEventListener('change', async () => {
     const f = flagFile.files[0];
     flagFile.value = '';
     if (!f) return;
-    const bytes = new Uint8Array(await f.arrayBuffer());
+    let image;
+    try { image = await readImage(f); } catch (e) { status.textContent = e.message; return; }
+    const { bytes } = image;
     const check = validateImage(bytes);
-    if (check.error || check.ext !== 'png') { status.textContent = check.error || 'the flag must be a PNG image'; return; }
+    if (check.error || check.ext !== 'png') { status.textContent = check.error || 'the flag must be a PNG or SVG image'; return; }
     draft.flag = bytes;
     clear(flagBox);
     flagBox.append(h('img', { class: 'flag', alt: 'Flag', src: URL.createObjectURL(new Blob([bytes])) }), h('span', { class: 'hint' }, 'flag ready'),
       h('button', { type: 'button', onclick: () => flagFile.click() }, icon('upload', 16), 'Replace'));
     refresh();
   });
-  flagBox.append(h('button', { type: 'button', onclick: () => flagFile.click() }, icon('upload', 16), 'Upload the flag (PNG)…'), flagFile);
+  if (editCode) {
+    flagBox.append(h('img', { class: 'flag', alt: 'Current flag', src: raw(`logo/${editCode}/flag.png`) }), h('span', { class: 'hint' }, 'current flag'),
+      h('button', { type: 'button', onclick: () => flagFile.click() }, icon('upload', 16), 'Replace the flag…'), flagFile);
+  } else {
+    flagBox.append(h('button', { type: 'button', onclick: () => flagFile.click() }, icon('upload', 16), 'Upload the flag (PNG or SVG)…'), flagFile);
+  }
 
   // Outline
   const a3 = h('input', { type: 'text', maxlength: '3', placeholder: 'DEU', class: 'short mono', 'aria-label': 'ISO alpha-3 code' });
@@ -320,6 +372,13 @@ function countryForm(root, ctx) {
 
   submit.addEventListener('click', () => {
     const cc = code.value.trim().toLowerCase();
+    if (editCode) {
+      editCountry(editCode, { names: names(), flag: draft.flag, shape: draft.shape });
+      adding = false;
+      notify();
+      renderBrowseTab(root, ctx);
+      return;
+    }
     const c = addCountry(cc, names());
     c.flag = draft.flag;
     c.shape = draft.shape;
@@ -332,8 +391,8 @@ function countryForm(root, ctx) {
   drawExtra();
   refresh();
   return h('section', { class: 'card' },
-    h('h3', {}, 'Add a country'),
-    h('p', { class: 'hint' }, 'A country has a code, a name, a flag and an outline (shown by the app on the country picker, filled with the flag).'),
+    h('h3', {}, editCode ? `Edit ${state.countries[editCode].name}` : 'Add a country'),
+    h('p', { class: 'hint' }, editCode ? 'Change the names, replace the flag or the outline; leave them as they are to keep the current ones.' : 'A country has a code, a name, a flag and an outline (shown by the app on the country picker, filled with the flag).'),
     h('div', { class: 'grid2' },
       h('label', {}, 'Code (ISO 3166-1, two letters)', code),
       h('label', {}, 'English name', en)),
