@@ -87,13 +87,28 @@ export class GitHub {
     return new Set(data.tree.filter((e) => e.type === 'blob').map((e) => e.path));
   }
 
-  /** Text file of the base branch, or null when it does not exist. */
+  /**
+   * Text file of the base branch, or null when it does not exist. Read through the API with the
+   * contributor's token: always fresh, and rate-limited per account (5000/h) instead of per IP address
+   * (raw.githubusercontent.com throttles shared addresses with answers that have no CORS headers,
+   * which browsers report as a bare "NetworkError").
+   */
   async readText(path) {
-    // raw.githubusercontent.com caches files for 5 minutes. A unique query string gets a fresh copy;
-    // do NOT use cache modes or request headers here: they trigger a CORS preflight, which GitHub refuses.
-    const url = `https://raw.githubusercontent.com/${CONFIG.repo}/${CONFIG.baseBranch}/${path.split('/').map(encodeURIComponent).join('/')}?cb=${Date.now()}`;
-    const res = await fetch(url);
+    const encoded = path.split('/').map(encodeURIComponent).join('/');
+    let res;
+    try {
+      res = await fetch(`${API}/repos/${CONFIG.repo}/contents/${encoded}?ref=${encodeURIComponent(CONFIG.baseBranch)}`, {
+        headers: {
+          Accept: 'application/vnd.github.raw+json',
+          Authorization: `Bearer ${this.token}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+      });
+    } catch (e) {
+      throw new GitHubError(`Cannot read ${path}: ${e.message}`, 0);
+    }
     if (res.status === 404) return null;
+    if (res.status === 401) throw new GitHubError('Your session expired. Please log in again.', 401);
     if (!res.ok) throw new GitHubError(`Cannot read ${path} (${res.status})`, res.status);
     return res.text();
   }

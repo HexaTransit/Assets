@@ -1,0 +1,5 @@
+# Apache only (ignored elsewhere): browsers must revalidate the scripts of the editor on each load,
+# so that a deployment is picked up at once (a 304 answer costs nothing).
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-cache"
+</IfModule>
