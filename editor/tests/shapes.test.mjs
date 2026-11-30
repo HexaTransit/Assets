@@ -106,3 +106,55 @@ test('declareShapes adds one line and keeps the file formatting', { skip: !exist
 test('declareShapes refuses several networks in one file', () => {
   assert.ok(declareShapes('[{"companyId":"a","lines":[]},{"companyId":"b","lines":[]}]').error);
 });
+
+// ---- Editing one line ----
+
+import { lineLengthKm, featureLengthKm, setLinePath, removeSegment, simplifyFeature, revertFeature } from '../src/shapes.js';
+
+const FILE = `{"type": "FeatureCollection", "features": [
+{"type":"Feature","properties":{"lineId":"A","name":"Line A","color":"#FF1400"},"geometry":{"type":"MultiLineString","coordinates":[[[2,48],[2.001,48.001],[2.002,48]],[[3,49],[3.1,49.1]]]}},
+{"type":"Feature","properties":{"lineId":"B"},"geometry":{"type":"MultiLineString","coordinates":[[[4,50],[4.1,50.1]]]}}
+]}
+`;
+
+test('length of a path in kilometres', () => {
+  assert.ok(Math.abs(lineLengthKm([[2, 48], [2, 49]]) - 111.19) < 0.1, 'one degree of latitude');
+  assert.equal(lineLengthKm([[2, 48]]), 0);
+  assert.ok(featureLengthKm({ lines: [[[0, 0], [0, 1]], [[0, 0], [0, 1]]] }) > 222);
+});
+
+test('replace or append the path of a line, create it when missing', () => {
+  const features = parseShapesFile(FILE);
+  const wiggle = Array.from({ length: 300 }, (_, i) => [5 + i * 0.001, 45 + Math.sin(i / 30) * 0.00005]);
+  const replaced = setLinePath(features, 'A', [wiggle], { tolerance: 10 });
+  assert.equal(features.length, 2);
+  assert.equal(replaced.feature.lines.length, 1, 'replaced: one segment');
+  assert.ok(replaced.after < replaced.before / 10, `${replaced.before} -> ${replaced.after}`);
+  assert.equal(replaced.feature.raw, null);
+  assert.equal(replaced.feature.props.name, 'Line A', 'other properties kept');
+  const appended = setLinePath(features, 'A', [[[6, 46], [6.1, 46.1]]], { mode: 'append' });
+  assert.equal(appended.feature.lines.length, 2);
+  const created = setLinePath(features, 'C', [[[7, 47], [7.1, 47.1]]], { name: 'Line C', color: '#00ff00' });
+  assert.equal(features.length, 3);
+  assert.deepEqual(created.feature.props, { lineId: 'C', name: 'Line C', color: '#00FF00' });
+  assert.equal(features[1].raw, FILE.split('\n')[2].replace(/,$/, ''), 'other lines untouched');
+  assert.ok(setLinePath(features, 'D', [[[1, 1], [1, 1]]]).error);
+  assert.equal(features.length, 3, 'nothing created for an unusable path');
+});
+
+test('remove a segment, simplify a path, revert a line to the file', () => {
+  const features = parseShapesFile(FILE);
+  const a = features[0];
+  assert.equal(a.lines.length, 2);
+  removeSegment(a, 1);
+  assert.equal(a.lines.length, 1);
+  assert.equal(a.raw, null);
+  assert.equal(serializeShapes(features).includes('"coordinates":[[[2,48],[2.001,48.001],[2.002,48]]]'), true);
+  const s = simplifyFeature(a, 500);
+  assert.deepEqual([s.before, s.after], [3, 2]);
+  assert.equal(revertFeature(a), true);
+  assert.equal(a.lines.length, 2);
+  assert.equal(serializeShapes(features), FILE, 'the file is written back byte for byte');
+  const fresh = setLinePath(features, 'Z', [[[1, 1], [1.1, 1.1]]]).feature;
+  assert.equal(revertFeature(fresh), false, 'a line added in this session has nothing to go back to');
+});

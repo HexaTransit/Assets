@@ -23,11 +23,14 @@ function geometryLines(geometry) {
 
 function toFeature(json, raw) {
   const lines = geometryLines(json.geometry);
+  const props = json.properties && typeof json.properties === 'object' ? { ...json.properties } : {};
+  const coordinates = Array.isArray(lines) ? lines.map((l) => (Array.isArray(l) ? l.map((p) => (Array.isArray(p) ? p.slice(0, 2) : p)) : l)) : [];
   return {
-    props: json.properties && typeof json.properties === 'object' ? { ...json.properties } : {},
-    lines: Array.isArray(lines) ? lines.map((l) => (Array.isArray(l) ? l.map((p) => (Array.isArray(p) ? p.slice(0, 2) : p)) : l)) : [],
+    props,
+    lines: coordinates,
     geometryType: json.geometry?.type,
     raw,
+    base: { props: structuredClone(props), lines: structuredClone(coordinates), raw }, // for revertFeature()
   };
 }
 
@@ -62,6 +65,72 @@ export function serializeShapes(features) {
 }
 
 export const edited = (f) => { f.raw = null; };
+
+// ---- Editing one line --------------------------------------------------------
+
+const EARTH_KM = 6371.0088;
+
+/** Length of a [lon, lat] line, in kilometres. */
+export function lineLengthKm(line) {
+  let km = 0;
+  for (let i = 1; i < line.length; i++) {
+    const [lon1, lat1] = line[i - 1];
+    const [lon2, lat2] = line[i];
+    const rad = Math.PI / 180;
+    const a = Math.sin(((lat2 - lat1) * rad) / 2) ** 2
+      + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lon2 - lon1) * rad) / 2) ** 2;
+    km += 2 * EARTH_KM * Math.asin(Math.min(1, Math.sqrt(a)));
+  }
+  return km;
+}
+
+export const featureLengthKm = (f) => f.lines.reduce((sum, l) => sum + lineLengthKm(l), 0);
+
+/**
+ * Sets the path of a line from `lines` (simplified to `tolerance` metres): replaces the current path, or
+ * adds the lines as new segments. Creates the feature when the line has none yet.
+ * Returns {feature, before, after} (points before and after simplification) or {error}.
+ */
+export function setLinePath(features, lineId, lines, { mode = 'replace', tolerance = 10, name = '', color = '' } = {}) {
+  const simplified = simplifyLines(lines, tolerance);
+  const before = countPoints(lines);
+  const after = countPoints(simplified);
+  if (!simplified.length) return { error: 'no usable line (a line needs two different points)', before, after };
+  const id = String(lineId);
+  const c = isColor(color || '') ? color.toUpperCase() : '';
+  let feature = features.find((f) => String(f.props.lineId) === id);
+  if (feature) {
+    feature.lines = mode === 'append' ? [...feature.lines, ...simplified] : simplified;
+    if (c && !feature.props.color) feature.props.color = c;
+    edited(feature);
+  } else {
+    feature = { props: { lineId: id, ...(name ? { name } : {}), ...(c ? { color: c } : {}) }, lines: simplified, raw: null, base: null };
+    features.push(feature);
+  }
+  return { feature, before, after };
+}
+
+export function removeSegment(feature, index) {
+  feature.lines.splice(index, 1);
+  edited(feature);
+}
+
+/** Simplifies the current path of a line; returns the points before and after. */
+export function simplifyFeature(feature, tolerance) {
+  const before = countPoints(feature.lines);
+  feature.lines = simplifyLines(feature.lines, tolerance);
+  edited(feature);
+  return { before, after: countPoints(feature.lines) };
+}
+
+/** Back to the state of the file; false for a line added in this session. */
+export function revertFeature(feature) {
+  if (!feature.base) return false;
+  feature.props = structuredClone(feature.base.props);
+  feature.lines = structuredClone(feature.base.lines);
+  feature.raw = feature.base.raw;
+  return true;
+}
 
 // ---- Import -----------------------------------------------------------------
 
