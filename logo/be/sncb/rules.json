@@ -1,0 +1,6 @@
+{
+  "brands": [
+    {"match": "^(OTC|OUIGO)\\b", "name": "OUIGO TC", "logo": "/logo/fr/sncf/brands/sncf-ouigo.png"},
+    {"match": "^(EST|Eurostar)\\b", "name": "Eurostar", "logo": "/logo/fr/sncf/brands/eurostar.png"}
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "brands": [
+    {"match": "^(EST|Eurostar)\\b", "name": "Eurostar", "logo": "/logo/fr/sncf/brands/eurostar.png"}
+  ]
+}
