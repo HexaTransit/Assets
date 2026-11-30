@@ -14,6 +14,9 @@ export function setToken(token) {
   } catch { /* storage unavailable: the user will log in again */ }
 }
 
+/** Address registered as the OAuth callback (the folder of the page, with a final slash). */
+const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
+
 export function isConfigured() {
   return Boolean(CONFIG.clientId && CONFIG.workerUrl);
 }
@@ -26,7 +29,7 @@ export function startLogin() {
   url.searchParams.set('client_id', CONFIG.clientId);
   url.searchParams.set('scope', 'public_repo');
   url.searchParams.set('state', state);
-  url.searchParams.set('redirect_uri', location.origin + location.pathname);
+  url.searchParams.set('redirect_uri', redirectUri());
   location.assign(url);
 }
 
@@ -36,14 +39,14 @@ export async function finishLogin() {
   const code = params.get('code');
   if (!code) return null;
   const state = params.get('state');
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(null, '', redirectUri());
   let expected = null;
   try { expected = sessionStorage.getItem(STATE_KEY); sessionStorage.removeItem(STATE_KEY); } catch { /* */ }
   if (!expected || expected !== state) throw new Error('Login refused: unexpected state. Please try again.');
   const res = await fetch(`${CONFIG.workerUrl.replace(/\/$/, '')}/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, redirect_uri: location.origin + location.pathname }),
+    body: JSON.stringify({ code, redirect_uri: redirectUri() }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) throw new Error(data.error || 'Login failed.');
