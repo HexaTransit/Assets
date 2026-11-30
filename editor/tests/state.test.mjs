@@ -2,22 +2,39 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { parseCsv } from '../src/csv.js';
-import { state, indexRepository, createNetwork, computeChanges, collectProblems } from '../src/state.js';
+import {
+  state, indexRepository, newWork, createNetwork, computeChanges, collectProblems, summarize,
+  deleteNetwork, restoreNetwork, deleteCountry, restoreCountry, addCountry, listCountries, listNetworks, hasFile,
+} from '../src/state.js';
 
 const CSV = 'agency_id;line_id;lineName;logoPath;type;isPriority;darkMode\nfr-x;1;A;metro/A.png;SUBWAY;0;0\n';
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0]);
+const TREE = [
+  'logo/fr/country.json', 'logo/fr/flag.png', 'logo/fr/shape.svg',
+  'logo/fr/x/lines_picto.csv', 'logo/fr/x/transitous.json', 'logo/fr/x/metro/A.png',
+  'logo/fr/y/lines_picto.csv', 'logo/fr/y/transitous.json', 'logo/fr/y/bus/1.png',
+  'logo/de/country.json', 'logo/de/flag.png', 'logo/de/shape.svg', 'logo/de/z/lines_picto.csv',
+];
+
+function reset() {
+  indexRepository(new Set(TREE));
+  state.drafts = new Map();
+  state.work = null;
+  state.uploads = new Map();
+  state.newCountries = new Map();
+  state.deletedNetworks = new Set();
+  state.deletedCountries = new Set();
+}
 
 function openExisting() {
-  indexRepository(new Set([
-    'logo/fr/country.json', 'logo/fr/x/lines_picto.csv', 'logo/fr/x/transitous.json', 'logo/fr/x/metro/A.png',
-  ]));
-  state.net = { country: 'fr', folder: 'x', id: 'fr-x', isNew: false };
-  state.original = { csv: CSV, rules: null, transitous: '{"feeds":["fr-x"]}\n' };
-  state.csv = parseCsv(CSV);
-  state.rules = {};
-  state.feeds = ['fr-x'];
-  state.trafic = null;
-  state.uploads = new Map();
+  reset();
+  const w = newWork({ country: 'fr', folder: 'x', id: 'fr-x', isNew: false },
+    { csv: CSV, rules: null, transitous: '{"feeds":["fr-x"]}\n' });
+  w.csv = parseCsv(CSV);
+  w.feeds = ['fr-x'];
+  state.drafts.set('fr-x', w);
+  state.work = w;
+  return w;
 }
 
 test('nothing is sent when nothing changed', () => {
@@ -63,7 +80,7 @@ test('rules: written only when they change, removed when emptied', () => {
 });
 
 test('new network: folder, feeds, optional alerts file', () => {
-  indexRepository(new Set(['logo/fr/country.json', 'logo/fr/x/lines_picto.csv']));
+  reset();
   createNetwork('fr', 'new-net');
   assert.ok(collectProblems().errors.some((e) => e.includes('at least one Transitous feed')));
   state.feeds = ['fr-new'];
@@ -79,4 +96,100 @@ test('new network: folder, feeds, optional alerts file', () => {
   ]);
   const trafic = computeChanges().find((c) => c.path.endsWith('trafic.json'));
   assert.equal(JSON.parse(trafic.text).companyId, 'fr-new-net');
+});
+
+test('several networks edited in one session are all in the pull request', () => {
+  openExisting();
+  state.csv.rows[0].fields[2] = 'A bis'; state.csv.rows[0].raw = null;
+  createNetwork('de', 'new-net');
+  state.feeds = ['de-feed'];
+  state.csv.rows.push({ fields: ['de-new-net', '1', 'N', 'bus/N.png', 'BUS', '0', '0'], raw: null });
+  state.uploads.set('logo/de/new-net/bus/N.png', { bytes: PNG, ext: 'png' });
+  const paths = computeChanges().map((c) => c.path);
+  assert.ok(paths.includes('logo/fr/x/lines_picto.csv'));
+  assert.ok(paths.includes('logo/de/new-net/lines_picto.csv'));
+  const s = summarize();
+  assert.deepEqual([s.networksUpdated, s.networksAdded], [['fr-x'], ['de-new-net']]);
+});
+
+test('deleting a network removes every file of its folder, and can be undone', () => {
+  openExisting();
+  state.csv.rows[0].fields[2] = 'edited'; state.csv.rows[0].raw = null;
+  deleteNetwork('fr-x');
+  assert.equal(state.work, null, 'the edited network is closed');
+  let changes = computeChanges();
+  assert.deepEqual(changes.map((c) => c.path).sort(), [
+    'logo/fr/x/lines_picto.csv', 'logo/fr/x/metro/A.png', 'logo/fr/x/transitous.json']);
+  assert.ok(changes.every((c) => c.remove && c.kind === 'removed'));
+  assert.ok(collectProblems().warnings.some((w) => w.includes('network fr-x will be deleted with its 3 file(s)')));
+  assert.equal(hasFile('logo/fr/x/metro/A.png'), false);
+  assert.ok(listNetworks('fr').find((n) => n.id === 'fr-x').deleted);
+  restoreNetwork('fr-x');
+  changes = computeChanges();
+  assert.deepEqual(changes, []);
+  assert.equal(hasFile('logo/fr/x/metro/A.png'), true);
+});
+
+test('deleting a country removes all its files and networks', () => {
+  reset();
+  deleteCountry('de');
+  assert.deepEqual(computeChanges().map((c) => c.path).sort(), [
+    'logo/de/country.json', 'logo/de/flag.png', 'logo/de/shape.svg', 'logo/de/z/lines_picto.csv']);
+  assert.ok(listCountries().find((c) => c.code === 'de').deleted);
+  assert.ok(listNetworks('de').every((n) => n.deleted));
+  restoreCountry('de');
+  assert.deepEqual(computeChanges(), []);
+});
+
+test('new country: country.json, flag and outline, validated', () => {
+  reset();
+  const c = addCountry('it', { en: 'Italy', it: 'Italia' });
+  let errors = collectProblems().errors.join('\n');
+  assert.match(errors, /flag: a PNG image is required/);
+  assert.match(errors, /outline: generate it/);
+  c.flag = PNG;
+  c.shape = '<svg viewBox="0 0 10 10"><path d="M0 0L1 1Z"/></svg>';
+  assert.deepEqual(collectProblems().errors, []);
+  const changes = computeChanges();
+  assert.deepEqual(changes.map((x) => x.path), ['logo/it/country.json', 'logo/it/flag.png', 'logo/it/shape.svg']);
+  assert.deepEqual(JSON.parse(changes[0].text), { code: 'it', flag: 'IT', name: { en: 'Italy', it: 'Italia' } });
+  assert.deepEqual(listCountries().map((x) => x.code), ['de', 'fr', 'it']);
+  addCountry('fr', { en: 'France' });
+  assert.match(collectProblems().errors.join('\n'), /"fr" already exists/);
+  deleteCountry('fr'); // the duplicate being created, not the real one
+  assert.ok(!state.deletedCountries.has('fr'));
+  deleteCountry('it');
+  assert.deepEqual(listCountries().map((x) => x.code), ['de', 'fr']);
+});
+
+test('a network can be created in a country created in the same session', () => {
+  reset();
+  const c = addCountry('it', { en: 'Italy' });
+  c.flag = PNG; c.shape = '<svg viewBox="0 0 1 1"><path d="M0 0"/></svg>';
+  createNetwork('it', 'atm');
+  state.feeds = ['it-atm'];
+  state.csv.rows.push({ fields: ['it-atm', '1', 'M1', 'metro/1.png', 'SUBWAY', '0', '0'], raw: null });
+  state.uploads.set('logo/it/atm/metro/1.png', { bytes: PNG, ext: 'png' });
+  assert.deepEqual(collectProblems().errors, []);
+  assert.equal(computeChanges().length, 3 + 3);
+  assert.deepEqual(listNetworks('it').map((n) => n.id), ['it-atm']);
+});
+
+test('unchanged networks are not validated (legacy data never blocks a contribution)', () => {
+  reset();
+  const w = newWork({ country: 'fr', folder: 'y', id: 'fr-y', isNew: false }, { csv: null, rules: null, transitous: null });
+  state.drafts.set('fr-y', w);
+  state.work = w;
+  assert.deepEqual(collectProblems().errors, []);
+});
+
+test('summary of the session', () => {
+  openExisting();
+  state.csv.rows[0].fields[2] = 'x'; state.csv.rows[0].raw = null;
+  deleteNetwork('fr-y');
+  deleteCountry('de');
+  const s = summarize();
+  assert.deepEqual(
+    [s.networksUpdated, s.networksDeleted, s.countriesDeleted],
+    [['fr-x'], ['fr-y'], ['de']]);
 });
