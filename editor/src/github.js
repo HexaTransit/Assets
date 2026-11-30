@@ -3,6 +3,7 @@ import { CONFIG } from '../config.js';
 const API = 'https://api.github.com';
 const TOKEN_KEY = 'assets-editor-token';
 const STATE_KEY = 'assets-editor-oauth-state';
+const HASH_KEY = 'assets-editor-oauth-hash';
 
 export function getToken() {
   try { return sessionStorage.getItem(TOKEN_KEY); } catch { return null; }
@@ -24,7 +25,7 @@ export function isConfigured() {
 /** Sends the visitor to GitHub. `public_repo` is needed to fork and open a PR. */
 export function startLogin() {
   const state = crypto.randomUUID();
-  try { sessionStorage.setItem(STATE_KEY, state); } catch { /* checked on return */ }
+  try { sessionStorage.setItem(STATE_KEY, state); sessionStorage.setItem(HASH_KEY, location.hash); } catch { /* checked on return */ }
   const url = new URL('https://github.com/login/oauth/authorize');
   url.searchParams.set('client_id', CONFIG.clientId);
   url.searchParams.set('scope', 'public_repo');
@@ -51,6 +52,7 @@ export async function finishLogin() {
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) throw new Error(data.error || 'Login failed.');
   setToken(data.access_token);
+  try { const hash = sessionStorage.getItem(HASH_KEY) || ''; sessionStorage.removeItem(HASH_KEY); history.replaceState(null, '', redirectUri() + hash); } catch { /* the link is only a convenience */ }
   return data.access_token;
 }
 
@@ -80,13 +82,22 @@ export class GitHub {
 
   user() { return this.api('/user'); }
 
-  /** Paths of all files of the repository (one call). */
-  async listFiles() {
+  /** Blob id of every file of the base branch (one call). */
+  async fetchShas() {
     const data = await this.api(`/repos/${CONFIG.repo}/git/trees/${CONFIG.baseBranch}?recursive=1`);
     if (data.truncated) throw new GitHubError('The repository is too large to list; please report this.', 500);
-    const blobs = data.tree.filter((e) => e.type === 'blob');
-    this.shas = new Map(blobs.map((e) => [e.path, e.sha]));
+    return new Map(data.tree.filter((e) => e.type === 'blob').map((e) => [e.path, e.sha]));
+  }
+
+  /** Paths of all files of the repository; remembers their blob ids to read them. */
+  async listFiles() {
+    this.shas = await this.fetchShas();
     return new Set(this.shas.keys());
+  }
+
+  /** Commit of the base branch. */
+  async baseCommit() {
+    return (await this.api(`/repos/${CONFIG.repo}/git/ref/heads/${CONFIG.baseBranch}`)).object.sha;
   }
 
   /**
@@ -130,8 +141,19 @@ export class GitHub {
    * Opens a pull request with `changes` ([{path, text?, bytes?, remove?}]) from
    * the contributor's fork. Reports progress through `onStep(message)`.
    */
-  async submit({ login, branch, title, body, message, changes, onStep }) {
+  async submit({ login, branch, title, body, message, changes, onStep, baseShas }) {
     const [owner, name] = CONFIG.repo.split('/');
+    if (baseShas) {
+      // Whole files are sent: a file that changed on the base branch since it was read would be overwritten.
+      onStep('Checking that nobody changed these files meanwhile…');
+      const fresh = await this.fetchShas();
+      const stale = changes.map((c) => c.path).filter((p) => (baseShas.get(p) ?? null) !== (fresh.get(p) ?? null));
+      if (stale.length) {
+        const list = stale.slice(0, 5).join(', ') + (stale.length > 5 ? `… (${stale.length} files)` : '');
+        throw new GitHubError(`These files changed on the ${CONFIG.baseBranch} branch since you read them: ${list}. `
+          + 'Reload the editor and redo these edits (your draft is kept in this browser).', 409);
+      }
+    }
     onStep('Preparing your fork…');
     await this.api(`/repos/${CONFIG.repo}/forks`, { method: 'POST', body: {} }).catch((e) => {
       if (e.status !== 422) throw e; // 422: already forked

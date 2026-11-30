@@ -68,7 +68,7 @@ export async function launch(repo, { headless = true, viewport = { width: 1280, 
   const browser = await chromium.launch({ channel: 'chrome', headless });
   const context = await browser.newContext({ viewport, colorScheme });
   const TILE = fakeTile();
-  const log = { requests: [], tiles: 0 };
+  const log = { requests: [], tiles: 0, failed: [] };
   await context.addInitScript(() => { sessionStorage.setItem('assets-editor-token', 'fake-token'); });
 
   await context.route('https://api.github.com/**', async (route) => {
@@ -76,6 +76,7 @@ export async function launch(repo, { headless = true, viewport = { width: 1280, 
     const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
     if (url.pathname === '/user') return json({ login: 'tester', avatar_url: '' });
+    if (url.pathname.includes('/git/ref/heads/')) return json({ object: { sha: 'basecommit0' } });
     if (url.pathname.endsWith('/git/trees/main')) return json({ truncated: false, tree });
     const blob = /\/git\/blobs\/(sha\d+)$/.exec(url.pathname);
     if (blob) {
@@ -97,6 +98,7 @@ export async function launch(repo, { headless = true, viewport = { width: 1280, 
 
   const page = await context.newPage();
   const errors = [];
+  page.on('response', (r) => { if (r.status() >= 400) log.failed.push(`${r.status()} ${r.url()}`); });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
   await page.goto(`http://127.0.0.1:${port}/editor/`);

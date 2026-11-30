@@ -193,3 +193,45 @@ test('summary of the session', () => {
     [s.networksUpdated, s.networksDeleted, s.countriesDeleted],
     [['fr-x'], ['fr-y'], ['de']]);
 });
+
+// ---- Drafts ----
+
+import { snapshotState, restoreState, staleFiles } from '../src/state.js';
+
+test('a snapshot gives the work back after a reload (structured clone, as IndexedDB does)', () => {
+  const w = openExisting();
+  state.baseShas = new Map([['logo/fr/x/lines_picto.csv', 'sha-1']]);
+  state.csv.rows[0].fields[2] = 'renamed'; state.csv.rows[0].raw = null;
+  state.csv.rows.push({ fields: ['fr-x', '2', 'B', 'metro/B.png', 'SUBWAY', '0', '0'], raw: null });
+  state.uploads.set('logo/fr/x/metro/B.png', { bytes: PNG, ext: 'png', url: 'blob:never-stored' });
+  const c = addCountry('it', { en: 'Italy' }); c.flag = PNG; c.shape = '<svg viewBox="0 0 1 1"><path d="M0 0"/></svg>';
+  deleteNetwork('fr-y');
+  const before = computeChanges().map((x) => [x.path, x.kind, x.text ?? x.bytes?.length]);
+  const snap = structuredClone(snapshotState());
+  assert.equal(snap.uploads[0][1].url, undefined, 'blob urls are not stored');
+
+  reset(); // a new session
+  assert.deepEqual(computeChanges(), []);
+  assert.equal(restoreState(snap), true);
+  assert.deepEqual(computeChanges().map((x) => [x.path, x.kind, x.text ?? x.bytes?.length]), before);
+  assert.equal(state.work.net.id, w.net.id, 'the network being edited is open again');
+  assert.equal(state.baseShas.get('logo/fr/x/lines_picto.csv'), 'sha-1');
+});
+
+test('a snapshot of another version, or none, is refused', () => {
+  reset();
+  assert.equal(restoreState(null), false);
+  assert.equal(restoreState({ version: 99 }), false);
+});
+
+test('files that changed on the base branch since the draft are found', () => {
+  openExisting();
+  state.csv.rows[0].fields[2] = 'x'; state.csv.rows[0].raw = null;
+  state.uploads.set('logo/fr/x/metro/B.png', { bytes: PNG, ext: 'png' });
+  state.csv.rows.push({ fields: ['fr-x', '2', 'B', 'metro/B.png', 'SUBWAY', '0', '0'], raw: null });
+  state.baseShas = new Map([['logo/fr/x/lines_picto.csv', 'old']]);
+  assert.deepEqual(staleFiles(new Map([['logo/fr/x/lines_picto.csv', 'old']])), [], 'nothing changed');
+  assert.deepEqual(staleFiles(new Map([['logo/fr/x/lines_picto.csv', 'new']])), ['logo/fr/x/lines_picto.csv']);
+  assert.deepEqual(staleFiles(new Map([['logo/fr/x/lines_picto.csv', 'old'], ['logo/fr/x/metro/B.png', 'appeared']])), ['logo/fr/x/metro/B.png'],
+    'a file added upstream meanwhile would be overwritten too');
+});

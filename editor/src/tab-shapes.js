@@ -2,6 +2,7 @@ import { h, svg, clear, append } from './dom.js';
 import { icon } from './icons.js';
 import { mapEditor, segmentColor } from './map-editor.js';
 import { state, loadShapes, notify } from './state.js';
+import { setRoute, takeRouteLine } from './route.js';
 import {
   countPoints, edited, featureChanged, featureLengthKm, guessLineId, isColor, lineLengthKm, parseImport,
   removeSegment, revertFeature, setLinePath, simplifyFeature,
@@ -48,6 +49,8 @@ export function renderShapesTab(root, ctx) {
   }
 
   const featureOf = (id) => s.features.find((f) => String(f.props.lineId) === String(id));
+  const routed = takeRouteLine();
+  if (routed) { selected = routed; activeSeg = 0; mapMode = false; }
   const summary = h('p', { class: 'list-summary' });
   const list = h('tbody');
   const missingBox = h('div');
@@ -65,6 +68,7 @@ export function renderShapesTab(root, ctx) {
   const select = (id) => {
     selected = id === selected ? null : id;
     activeSeg = 0;
+    setRoute({ line: selected });
     draw();
     if (selected) editorCard.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
   };

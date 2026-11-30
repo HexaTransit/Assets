@@ -23,6 +23,8 @@ export const state = {
   newCountries: new Map(),    // code -> {names, flag: Uint8Array|null, shape: string|null}
   deletedNetworks: new Set(), // network ids
   deletedCountries: new Set(),// country codes
+  baseCommit: null,           // commit of the base branch when the session started
+  baseShas: new Map(),        // path -> blob id of the files as they were when they were read
 };
 
 function emptyShapes() {
@@ -97,6 +99,13 @@ export function listNetworks(cc) {
 export const networkFileCount = (id) => { const [cc, ...rest] = id.split('-'); return filesUnder(`logo/${cc}/${rest.join('-')}/`).length; };
 export const countryFileCount = (cc) => filesUnder(`logo/${cc}/`).length;
 
+/** Remembers the blob id of a file we just read, to notice later if it changed on the base branch. */
+function markBase(gh, path) {
+  if (!gh.shas?.size) return;
+  const sha = gh.shas.get(path);
+  if (sha) state.baseShas.set(path, sha); else state.baseShas.delete(path);
+}
+
 // ---- Networks ---------------------------------------------------------------
 
 export async function openNetwork(gh, country, folder) {
@@ -107,6 +116,7 @@ export async function openNetwork(gh, country, folder) {
   const [csv, rules, transitous] = await Promise.all(
     [FILES.csv, FILES.rules, FILES.transitous].map((f) => gh.readText(`${dir}/${f}`)));
   w.original = { csv, rules, transitous };
+  for (const f of [FILES.csv, FILES.rules, FILES.transitous]) markBase(gh, `${dir}/${f}`);
   w.csv = csv === null ? emptyCsv() : parseCsv(csv);
   w.rules = rules === null ? {} : JSON.parse(rules);
   w.feeds = transitous === null ? [] : (JSON.parse(transitous).feeds || []);
@@ -127,6 +137,7 @@ export async function loadTrafic(gh) {
   const w = state.work;
   if (w.traficText !== undefined) return;
   w.traficText = await gh.readText(`${networkDir(w)}/${FILES.trafic}`);
+  markBase(gh, `${networkDir(w)}/${FILES.trafic}`);
   if (w.traficText === null) return;
   const header = readHeader(w.traficText, w.net.id);
   if (!header) return;
@@ -152,6 +163,7 @@ export async function loadShapes(gh) {
   if (!s.external) {
     const full = s.path.startsWith('logo/') ? s.path : `${dir}/${s.path}`;
     s.original = await gh.readText(full);
+    markBase(gh, full);
     if (s.original !== null) s.features = parseShapesFile(s.original);
   }
   s.loaded = true;
@@ -370,4 +382,42 @@ export function summarize(changes = computeChanges()) {
     networksDeleted: [...state.deletedNetworks].filter((id) => !state.deletedCountries.has(id.split('-')[0])),
     files: changes.length,
   };
+}
+
+// ---- Drafts -----------------------------------------------------------------
+
+const DRAFT_VERSION = 1;
+
+/** Everything needed to get the work back after a reload (stored with the structured clone of IndexedDB). */
+export function snapshotState() {
+  return {
+    version: DRAFT_VERSION,
+    savedAt: Date.now(),
+    baseCommit: state.baseCommit,
+    baseShas: [...state.baseShas],
+    drafts: [...state.drafts],
+    uploads: [...state.uploads].map(([path, up]) => [path, { bytes: up.bytes, ext: up.ext }]),
+    newCountries: [...state.newCountries],
+    deletedNetworks: [...state.deletedNetworks],
+    deletedCountries: [...state.deletedCountries],
+    current: state.work?.net.id ?? null,
+  };
+}
+
+/** Number of files of the pull request a snapshot would give back (0 for an unusable snapshot). */
+export function restoreState(snapshot) {
+  if (!snapshot || snapshot.version !== DRAFT_VERSION) return false;
+  state.drafts = new Map(snapshot.drafts);
+  state.uploads = new Map(snapshot.uploads);
+  state.newCountries = new Map(snapshot.newCountries);
+  state.deletedNetworks = new Set(snapshot.deletedNetworks);
+  state.deletedCountries = new Set(snapshot.deletedCountries);
+  state.baseShas = new Map(snapshot.baseShas);
+  state.work = snapshot.current ? state.drafts.get(snapshot.current) ?? null : null;
+  return true;
+}
+
+/** Paths of the pull request that changed on the base branch since `baseShas` (a file added since counts too). */
+export function staleFiles(currentShas, changes = computeChanges()) {
+  return changes.map((c) => c.path).filter((p) => (state.baseShas.get(p) ?? null) !== (currentShas.get(p) ?? null));
 }
