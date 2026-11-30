@@ -123,6 +123,12 @@ export function simplifyFeature(feature, tolerance) {
   return { before, after: countPoints(feature.lines) };
 }
 
+/** Whether the feature differs from the file (a line added in this session always does). */
+export function featureChanged(feature) {
+  if (!feature.base) return true;
+  return JSON.stringify([feature.props, feature.lines]) !== JSON.stringify([feature.base.props, feature.base.lines]);
+}
+
 /** Back to the state of the file; false for a line added in this session. */
 export function revertFeature(feature) {
   if (!feature.base) return false;

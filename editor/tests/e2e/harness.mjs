@@ -4,12 +4,50 @@ import http from 'node:http';
 import { createReadStream, readFileSync, statSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, extname } from 'node:path';
+import zlib from 'node:zlib';
 import { chromium } from 'playwright-core';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.map': 'application/json' };
 const PNG_1x1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
-export async function launch(repo, { headless = true, viewport = { width: 1280, height: 900 }, tileColor = null } = {}) {
+// A synthetic map tile (roads, a park, some water) so that screenshots look like a map without
+// asking a tile server for anything.
+function crc32(buf) {
+  let c; let crc = 0xffffffff;
+  for (let n = 0; n < buf.length; n++) {
+    c = (crc ^ buf[n]) & 0xff;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    crc = (crc >>> 8) ^ c;
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function chunk(type, data) {
+  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type), data]);
+  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([len, body, crc]);
+}
+export function fakeTile() {
+  const W = 256;
+  const raw = Buffer.alloc((W * 4 + 1) * W);
+  for (let y = 0; y < W; y++) {
+    raw[y * (W * 4 + 1)] = 0;
+    for (let x = 0; x < W; x++) {
+      let c = [242, 239, 233];
+      if (x > 20 && x < 120 && y > 150 && y < 230) c = [200, 230, 190];
+      if (x > 170 && y < 70) c = [170, 211, 223];
+      const dv = Math.abs(((x + 40) % 96) - 3); const dh = Math.abs(((y + 10) % 128) - 3);
+      if (dv < 4 || dh < 4) c = [255, 255, 255];
+      if (dv === 4 || dh === 4) c = [214, 205, 198];
+      const o = y * (W * 4 + 1) + 1 + x * 4;
+      raw[o] = c[0]; raw[o + 1] = c[1]; raw[o + 2] = c[2]; raw[o + 3] = 255;
+    }
+  }
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(W, 4); ihdr[8] = 8; ihdr[9] = 6;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+export async function launch(repo, { headless = true, viewport = { width: 1280, height: 900 }, colorScheme = 'light' } = {}) {
   // static server for the editor
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -28,7 +66,8 @@ export async function launch(repo, { headless = true, viewport = { width: 1280, 
   const bySha = new Map(tree.map((e) => [e.sha, e.path]));
 
   const browser = await chromium.launch({ channel: 'chrome', headless });
-  const context = await browser.newContext({ viewport });
+  const context = await browser.newContext({ viewport, colorScheme });
+  const TILE = fakeTile();
   const log = { requests: [], tiles: 0 };
   await context.addInitScript(() => { sessionStorage.setItem('assets-editor-token', 'fake-token'); });
 
@@ -53,7 +92,7 @@ export async function launch(repo, { headless = true, viewport = { width: 1280, 
     return route.fulfill({ status: 200, contentType: TYPES[extname(file)] || 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: readFileSync(file) });
   });
   await context.route('https://api.transitous.org/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '[]' }));
-  await context.route('https://tile.openstreetmap.org/**', (route) => { log.tiles++; return route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1x1 }); });
+  await context.route('https://tile.openstreetmap.org/**', (route) => { log.tiles++; return route.fulfill({ status: 200, contentType: 'image/png', body: TILE }); });
   await context.route('https://avatars.githubusercontent.com/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1x1 }));
 
   const page = await context.newPage();

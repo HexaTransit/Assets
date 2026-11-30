@@ -1,20 +1,22 @@
 import { h, svg, clear, append } from './dom.js';
 import { icon } from './icons.js';
-import { mapEditor } from './map-editor.js';
+import { mapEditor, segmentColor } from './map-editor.js';
 import { state, loadShapes, notify } from './state.js';
 import {
-  countPoints, edited, featureLengthKm, guessLineId, isColor, lineLengthKm, parseImport,
+  countPoints, edited, featureChanged, featureLengthKm, guessLineId, isColor, lineLengthKm, parseImport,
   removeSegment, revertFeature, setLinePath, simplifyFeature,
 } from './shapes.js';
 
-let selected = null; // lineId being edited (it may have no path yet)
-let mapMode = false; // the preview is the map editor of the selected line
+let selected = null;  // lineId being edited (it may have no path yet)
+let mapMode = false;  // the visual is the map editor of the selected line
 let mapEd = null;
+let activeSeg = 0;    // segment highlighted in the chips and edited on the map
+let filterText = '';
 
 function destroyMap() { if (mapEd) { mapEd.destroy(); mapEd = null; } }
 
-const segmentColor = (i) => `hsl(${(i * 67) % 360} 75% 55%)`;
 const km = (n) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
+const norm = (v) => String(v).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export function renderShapesTab(root, ctx) {
   destroyMap();
@@ -45,92 +47,141 @@ export function renderShapesTab(root, ctx) {
     return;
   }
 
-  const preview = h('div', { class: 'map' });
-  const detail = h('div');
+  const featureOf = (id) => s.features.find((f) => String(f.props.lineId) === String(id));
+  const summary = h('p', { class: 'list-summary' });
   const list = h('tbody');
   const missingBox = h('div');
   const importBox = h('div');
-  const summary = h('p', { class: 'hint' });
-  const featureOf = (id) => s.features.find((f) => String(f.props.lineId) === String(id));
+  const headHost = h('div');
+  const switchHost = h('div');
+  const visualHost = h('div', { class: 'le-visual' });
+  const segmentsHost = h('div');
+  const toolsHost = h('div');
+  const filter = h('input', {
+    type: 'search', placeholder: 'Filter the lines…', value: filterText, 'aria-label': 'Filter the lines',
+    oninput: (e) => { filterText = e.target.value; drawTable(); },
+  });
 
-  const select = (id) => { selected = id === selected ? null : id; draw(); if (selected) detail.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); };
+  const select = (id) => {
+    selected = id === selected ? null : id;
+    activeSeg = 0;
+    draw();
+    if (selected) editorCard.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  };
 
+  // ---- The list of the lines ----
   const drawTable = () => {
     clear(list);
+    const q = norm(filterText);
     for (const f of s.features) {
       const id = String(f.props.lineId ?? '');
       const known = s.ids.has(id);
-      list.append(h('tr', { class: id === selected ? 'edited' : '' },
-        h('td', { class: 'nowrap' }, h('button', { type: 'button', class: 'link mono', title: 'Edit the path of this line', onclick: () => select(id) }, id || '(no lineId)'),
-          known ? null : h('span', { class: 'badge bad' }, ' not in trafic.json')),
-        h('td', {}, h('input', {
-          type: 'text', value: f.props.name ?? '', 'aria-label': 'Name',
-          oninput: (e) => { if (e.target.value) f.props.name = e.target.value; else delete f.props.name; edited(f); notify(); },
-        })),
+      if (q && !norm(`${f.props.name ?? ''} ${id}`).includes(q)) continue;
+      list.append(h('tr', { class: id === selected ? 'selected' : '' },
+        h('td', { class: 'cell-line' },
+          h('input', {
+            type: 'text', value: f.props.name ?? '', 'aria-label': 'Name', class: 'bare', placeholder: '(no name)',
+            oninput: (e) => { if (e.target.value) f.props.name = e.target.value; else delete f.props.name; edited(f); notify(); },
+          }),
+          h('div', { class: 'idline' }, h('button', { type: 'button', class: 'link mono', title: 'Edit the path of this line', onclick: () => select(id) }, id || '(no lineId)'),
+            known ? null : h('span', { class: 'badge bad' }, 'not in trafic.json'),
+            featureChanged(f) ? h('span', { class: 'pill edited' }, 'edited') : null)),
         h('td', {}, colorInput(f)),
-        h('td', { class: 'nowrap' }, `${countPoints(f.lines)} pts`),
+        h('td', { class: 'nowrap muted' }, `${countPoints(f.lines)} pts`),
         h('td', { class: 'nowrap' }, h('div', { class: 'row-inline' },
-          h('button', { type: 'button', class: 'small', title: 'Edit the path', 'aria-label': 'Edit the path', onclick: () => select(id) }, icon('map', 15)),
+          h('button', { type: 'button', class: id === selected ? 'small primary' : 'small', title: 'Edit the path', 'aria-label': 'Edit the path', onclick: () => select(id) }, icon('map', 15)),
           h('button', {
             type: 'button', class: 'small danger', title: 'Delete the path', 'aria-label': 'Delete the path',
-            onclick: () => { s.features.splice(s.features.indexOf(f), 1); if (selected === id) selected = null; draw(); notify(); },
+            onclick: () => { s.features.splice(s.features.indexOf(f), 1); if (selected === id) { selected = null; mapMode = false; } draw(); notify(); },
           }, icon('trash', 15))))));
     }
     const missing = [...s.ids].filter(([id]) => !featureOf(id));
-    summary.textContent = `${s.features.length} line path(s); ${missing.length} line(s) of trafic.json without a path.`;
+    summary.textContent = `${s.features.length} line path(s) · ${missing.length} line(s) of trafic.json without a path`;
     drawMissing(missing);
   };
 
-  const drawDetail = () => {
-    clear(detail);
-    if (selected) detail.append(lineDetail(selected));
+  const drawMissing = (missing) => {
+    clear(missingBox);
+    if (!missing.length) return;
+    missingBox.append(h('details', { class: 'missing' },
+      h('summary', {}, `${missing.length} line(s) without a path`),
+      h('ul', { class: 'plain' }, missing.map(([id, name]) => h('li', {},
+        h('span', {}, `${name || '?'} `, h('code', {}, id)),
+        h('button', { type: 'button', class: 'small', onclick: () => { selected = id; activeSeg = 0; draw(); editorCard.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); } },
+          icon('plus', 14), 'Add a path'))))));
   };
 
-  const drawPreview = () => {
+  // ---- The editor of the selected line ----
+  const drawVisual = () => {
     if (!selected) mapMode = false;
     if (mapMode) {
       if (!mapEd || mapEd.lineId !== selected) {
         destroyMap();
-        clear(preview);
+        clear(visualHost);
         mapEd = mapEditor({
           lineId: selected,
           getFeature: () => featureOf(selected),
           createWithSegment: (points) => setLinePath(s.features, selected, [points], { mode: 'append', tolerance: 0, name: s.ids.get(selected) || '' }).feature,
           others: s.features.filter((f) => String(f.props.lineId) !== selected),
-          onChange: () => { notify(); drawTable(); drawDetail(); },
+          onChange: () => { notify(); drawTable(); drawPanel(); },
+          onActive: (i) => { activeSeg = i; drawPanel(); },
         });
-        preview.append(mapEd.element);
+        visualHost.append(mapEd.element);
         mapEd.start();
+        mapEd.setActive(activeSeg, { fit: false, silent: true });
       } else mapEd.refresh();
       return;
     }
     destroyMap();
-    clear(preview);
-    preview.append(drawMap(s.features, selected));
+    clear(visualHost);
+    visualHost.append(drawMap(s.features, selected, activeSeg));
   };
 
-  const draw = () => { drawTable(); drawPreview(); drawDetail(); };
+  const drawPanel = () => {
+    const f = selected ? featureOf(selected) : null;
+    clear(headHost); clear(switchHost); clear(segmentsHost); clear(toolsHost);
+    if (!selected) {
+      headHost.append(h('div', { class: 'le-head' }, h('div', {}, h('h3', {}, 'Overview'),
+        h('p', { class: 'hint' }, 'Pick a line in the list to edit its path.'))));
+      return;
+    }
+    const name = f?.props.name || s.ids.get(selected) || selected;
+    headHost.append(h('div', { class: 'le-head' },
+      h('div', {},
+        h('h3', {}, name, ' ', h('code', {}, selected)),
+        h('div', { class: 'stats' },
+          f ? [h('span', { class: 'pill' }, `${f.lines.length} segment${f.lines.length === 1 ? '' : 's'}`),
+            h('span', { class: 'pill' }, `${countPoints(f.lines)} points`),
+            h('span', { class: 'pill' }, `${km(featureLengthKm(f))} km`),
+            featureChanged(f) ? h('span', { class: 'pill edited' }, 'edited') : null]
+            : h('span', { class: 'pill warn' }, 'no path yet'))),
+      h('button', { type: 'button', class: 'small ghost', 'aria-label': 'Close the editor', title: 'Close', onclick: () => { selected = null; mapMode = false; draw(); } }, icon('x', 16))));
 
-  const drawMissing = (missing) => {
-    clear(missingBox);
-    if (!missing.length) return;
-    missingBox.append(h('details', { class: 'card' },
-      h('summary', {}, `${missing.length} line(s) without a path`),
-      h('ul', { class: 'plain' }, missing.map(([id, name]) => h('li', {},
-        `${name || '?'} `, h('code', {}, id), ' ',
-        h('button', { type: 'button', class: 'small', onclick: () => { selected = id; draw(); detail.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); } },
-          icon('plus', 14), 'Add a path'))))));
+    switchHost.append(h('div', { class: 'seg-switch', role: 'tablist', 'aria-label': 'View' },
+      h('button', { type: 'button', role: 'tab', 'aria-selected': String(!mapMode), class: mapMode ? '' : 'on', onclick: () => { if (mapMode) { mapMode = false; draw(); } } }, icon('list', 15), 'Overview'),
+      h('button', { type: 'button', role: 'tab', 'aria-selected': String(mapMode), class: mapMode ? 'on' : '', onclick: () => { if (!mapMode) { mapMode = true; draw(); } } }, icon('pencil', 15), 'Edit points on a map')));
+
+    if (f) {
+      segmentsHost.append(h('div', { class: 'chips', 'aria-label': 'Segments' }, f.lines.map((l, i) => h('div', { class: `chip-seg${i === activeSeg ? ' active' : ''}` },
+        h('button', {
+          type: 'button', class: 'chip-main', title: 'Show this segment',
+          onclick: () => { activeSeg = i; if (mapMode) mapEd?.setActive(i); else { mapMode = true; draw(); } drawPanel(); },
+        }, h('span', { class: 'dot', style: `background:${segmentColor(i)}` }), `${i + 1} · ${l.length} pts · ${km(lineLengthKm(l))} km`),
+        f.lines.length > 1 ? h('button', {
+          type: 'button', class: 'chip-x', 'aria-label': `Remove segment ${i + 1}`, title: 'Remove this segment',
+          onclick: () => { removeSegment(f, i); if (activeSeg >= f.lines.length) activeSeg = 0; notify(); draw(); },
+        }, icon('x', 13)) : null))));
+    }
+    toolsHost.append(tools(f));
   };
 
-  /** The editor of one line: segments, replace / add a path, simplify, revert. */
-  const lineDetail = (id) => {
-    const f = featureOf(id);
-    const name = f?.props.name || s.ids.get(id) || id;
-    const status = h('p', { class: 'hint', role: 'status' });
-    const tolerance = h('input', { type: 'number', min: '0', max: '100', step: '1', value: '10', 'aria-label': 'Tolerance in metres', class: 'short' });
+  const tools = (f) => {
+    const status = h('p', { class: 'hint tool-status', role: 'status' });
+    const tolerance = h('input', { type: 'number', min: '0', max: '100', step: '1', value: '10', 'aria-label': 'Tolerance in metres', class: 'tol' });
     const paste = h('textarea', { rows: 3, class: 'wide mono', placeholder: 'Paste GeoJSON here', 'aria-label': 'GeoJSON for this line' });
     const file = h('input', { type: 'file', accept: '.geojson,.json,application/geo+json,application/json', hidden: true });
     let mode = 'replace';
+    const say = (text) => { const el = toolsHost.querySelector('[role=status]'); if (el) el.textContent = text; };
 
     const applyText = (text) => {
       let parsed;
@@ -138,12 +189,12 @@ export function renderShapesTab(root, ctx) {
       if (!parsed.features.length) { status.textContent = 'No line (LineString / MultiLineString) found.'; return; }
       const color = parsed.features.map((x) => x.props.color || x.props.colour || x.props.stroke)
         .map((c) => (/^[0-9a-f]{6}$/i.test(c || '') ? `#${c}` : c)).find((c) => isColor(c || ''));
-      const out = setLinePath(s.features, id, parsed.features.flatMap((x) => x.lines),
-        { mode, tolerance: Number(tolerance.value) || 0, name: s.ids.get(id) || '', color });
+      const out = setLinePath(s.features, selected, parsed.features.flatMap((x) => x.lines),
+        { mode, tolerance: Number(tolerance.value) || 0, name: s.ids.get(selected) || '', color });
       if (out.error) { status.textContent = out.error; return; }
       notify();
       draw();
-      detail.querySelector('[role=status]').textContent = `${mode === 'append' ? 'Added' : 'Path replaced'}: ${out.before} → ${out.after} points.`;
+      say(`${mode === 'append' ? 'Segments added' : 'Path replaced'}: ${out.before} → ${out.after} points.`);
     };
     file.addEventListener('change', async () => {
       const chosen = file.files[0];
@@ -152,73 +203,59 @@ export function renderShapesTab(root, ctx) {
     });
     const pick = (m) => { mode = m; file.click(); };
 
-    const segments = f ? h('ul', { class: 'plain segments' }, f.lines.map((l, i) => h('li', {},
-      h('span', { class: 'swatch', style: `background:${segmentColor(i)};color:#000` }, String(i + 1)),
-      ` ${l.length} pts · ${km(lineLengthKm(l))} km `,
-      mapMode ? h('button', { type: 'button', class: 'small', onclick: () => mapEd?.setActive(i) }, icon('map', 13), 'Edit points') : null,
-      f.lines.length > 1
-        ? h('button', { type: 'button', class: 'small danger', onclick: () => { removeSegment(f, i); notify(); draw(); } }, icon('trash', 13), 'Remove')
-        : null))) : null;
-
-    return h('section', { class: 'card' },
-      h('h3', {}, `${name} `, h('code', {}, id)),
-      f
-        ? h('p', { class: 'hint' }, `${f.lines.length} segment(s) · ${countPoints(f.lines)} points · ${km(featureLengthKm(f))} km`
-          + (f.raw === null && f.base ? ' · edited' : ''))
-        : h('p', { class: 'hint' }, 'This line has no path yet: import one below.'),
-      h('div', { class: 'row' },
-        h('button', { type: 'button', class: mapMode ? '' : 'primary', onclick: () => { mapMode = !mapMode; draw(); } },
-          icon('map', 16), mapMode ? 'Back to the overview' : 'Edit points on a map')),
-      segments,
-      h('div', { class: 'row' },
-        h('button', { type: 'button', class: mapMode ? '' : 'primary', onclick: () => pick('replace') }, icon('upload', 16), f ? 'Replace the path…' : 'Import a path…'),
-        f ? h('button', { type: 'button', onclick: () => pick('append') }, icon('plus', 16), 'Add segments…') : null, file),
-      h('div', { class: 'row' },
-        h('label', {}, 'Simplify to about ', tolerance, ' m'),
-        f ? h('button', {
-          type: 'button',
-          onclick: () => {
-            const out = simplifyFeature(f, Number(tolerance.value) || 0);
-            notify();
-            draw();
-            detail.querySelector('[role=status]').textContent = `Simplified: ${out.before} → ${out.after} points.`;
-          },
-        }, 'Simplify the current path') : null),
-      h('details', {}, h('summary', {}, 'or paste GeoJSON'),
-        paste,
+    return h('div', { class: 'tools' },
+      h('div', { class: 'tool-group' },
+        h('h4', {}, 'Replace or extend the path'),
         h('div', { class: 'row' },
-          h('button', { type: 'button', onclick: () => { mode = 'replace'; if (paste.value.trim()) applyText(paste.value); } }, f ? 'Replace with this' : 'Use this'),
-          f ? h('button', { type: 'button', onclick: () => { mode = 'append'; if (paste.value.trim()) applyText(paste.value); } }, 'Add as segments') : null)),
+          h('button', { type: 'button', onclick: () => pick('replace') }, icon('upload', 16), f ? 'Replace the path…' : 'Import a path…'),
+          f ? h('button', { type: 'button', onclick: () => pick('append') }, icon('plus', 16), 'Add segments…') : null, file),
+        h('details', {}, h('summary', {}, 'or paste GeoJSON'),
+          paste,
+          h('div', { class: 'row' },
+            h('button', { type: 'button', onclick: () => { mode = 'replace'; if (paste.value.trim()) applyText(paste.value); } }, f ? 'Replace with this' : 'Use this'),
+            f ? h('button', { type: 'button', onclick: () => { mode = 'append'; if (paste.value.trim()) applyText(paste.value); } }, 'Add as segments') : null))),
+      f ? h('div', { class: 'tool-group' },
+        h('h4', {}, 'Simplify'),
+        h('div', { class: 'row nowrap' },
+          h('span', { class: 'field-inline' }, 'Tolerance', tolerance, 'm'),
+          h('button', {
+            type: 'button',
+            onclick: () => { const out = simplifyFeature(f, Number(tolerance.value) || 0); notify(); draw(); say(`Simplified: ${out.before} → ${out.after} points.`); },
+          }, 'Simplify the current path'))) : null,
       status,
-      h('div', { class: 'row' },
-        f && f.base ? h('button', {
+      f ? h('div', { class: 'tool-group danger-zone' },
+        f.base && featureChanged(f) ? h('button', {
           type: 'button',
-          onclick: () => { revertFeature(f); notify(); draw(); detail.querySelector('[role=status]').textContent = 'Back to the path of the repository.'; },
+          onclick: () => { revertFeature(f); activeSeg = 0; notify(); draw(); say('Back to the path of the repository.'); },
         }, icon('undo', 15), 'Revert this line') : null,
-        f ? h('button', {
+        h('button', {
           type: 'button', class: 'danger',
-          onclick: () => { s.features.splice(s.features.indexOf(f), 1); selected = null; notify(); draw(); },
-        }, icon('trash', 15), 'Remove its path') : null,
-        h('button', { type: 'button', class: 'ghost', onclick: () => { selected = null; draw(); } }, icon('x', 15), 'Close')));
+          onclick: () => { s.features.splice(s.features.indexOf(f), 1); selected = null; mapMode = false; notify(); draw(); },
+        }, icon('trash', 15), 'Remove its path')) : null);
   };
+
+  const editorCard = h('section', { class: 'card line-editor' }, headHost, switchHost, visualHost, segmentsHost, toolsHost);
+  const draw = () => { drawTable(); drawVisual(); drawPanel(); };
 
   root.append(
     h('p', { class: 'hint' }, 'The app draws these paths on the service map. A path belongs to a line of trafic.json (lineId). ',
-      'Click a line to edit its path (replace it, add or remove segments, simplify it, revert it), or import several at once. ',
+      'Pick a line to edit its path on a map, replace it, add or remove segments, simplify it or revert it; or import several lines at once. ',
       'Draw or export paths with a tool such as ', h('a', { href: 'https://geojson.io', target: '_blank', rel: 'noopener' }, 'geojson.io'),
       '. Large networks can be generated with the script described in the README.'),
     importPanel(importBox, draw),
-    h('div', { class: 'split' },
-      h('div', {}, h('div', { class: 'table-wrap' }, summary, h('table', {},
-        h('thead', {}, h('tr', {}, ['lineId', 'Name', 'Colour', 'Size', ''].map((t) => h('th', {}, t)))), list)),
-      missingBox),
-      h('div', { class: 'side' }, preview, detail)),
+    h('div', { class: 'split shapes-layout' },
+      h('div', { class: 'list-col' },
+        h('div', { class: 'list-head' }, h('div', { class: 'search' }, icon('search'), filter), summary),
+        h('div', { class: 'table-wrap scroll' }, h('table', {},
+          h('thead', {}, h('tr', {}, ['Line', 'Colour', 'Size', ''].map((t) => h('th', {}, t)))), list)),
+        missingBox),
+      h('aside', { class: 'editor-col' }, editorCard)),
   );
   draw();
 }
 
 function colorInput(f) {
-  const text = h('input', { type: 'text', class: 'mono short', value: f.props.color ?? '', placeholder: '#RRGGBB', 'aria-label': 'Colour' });
+  const text = h('input', { type: 'text', class: 'mono short bare', value: f.props.color ?? '', placeholder: '#RRGGBB', 'aria-label': 'Colour' });
   const picker = h('input', { type: 'color', value: isColor(f.props.color ?? '') ? f.props.color : '#888888', 'aria-label': 'Colour picker' });
   const set = (v) => { if (v) f.props.color = v; else delete f.props.color; edited(f); notify(); };
   text.addEventListener('input', () => { set(text.value.trim()); if (isColor(text.value.trim())) picker.value = text.value.trim(); });
@@ -227,14 +264,14 @@ function colorInput(f) {
 }
 
 /**
- * Preview without map tiles. With a line selected, only that line is drawn (zoomed), each of its
- * segments in its own colour, matching the numbers of the segment list.
+ * Overview without map tiles. With a line selected, only that line is drawn (zoomed), each of its
+ * segments in its own colour, matching the chips below it.
  */
-function drawMap(features, highlight) {
+function drawMap(features, highlight, active) {
   const one = highlight ? features.find((f) => String(f.props.lineId) === highlight) : null;
   const shown = one ? [one] : features;
   const pts = shown.flatMap((f) => f.lines.flat());
-  if (!pts.length) return h('p', { class: 'hint' }, highlight ? 'This line has no path yet.' : 'No path yet.');
+  if (!pts.length) return h('div', { class: 'empty' }, highlight ? 'This line has no path yet. Import one, or draw it on the map.' : 'No path yet.');
   let minLon = Infinity; let maxLon = -Infinity; let minLat = Infinity; let maxLat = -Infinity;
   for (const [lon, lat] of pts) {
     if (lon < minLon) minLon = lon; if (lon > maxLon) maxLon = lon;
@@ -249,7 +286,7 @@ function drawMap(features, highlight) {
   const d = (l) => l.map((p, i) => `${i ? 'L' : 'M'}${x(p[0])} ${y(p[1])}`).join('');
   const paths = one
     ? one.lines.map((l, i) => svg('path', {
-      d: d(l), fill: 'none', stroke: segmentColor(i), 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke',
+      d: d(l), fill: 'none', stroke: segmentColor(i), 'stroke-width': i === active ? 5 : 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke',
     }))
     : shown.map((f) => svg('path', {
       d: f.lines.map(d).join(''), fill: 'none', stroke: isColor(f.props.color ?? '') ? f.props.color : '#888888',
@@ -288,7 +325,7 @@ function importPanel(box, onApplied) {
 
 function mapping({ features, skipped }, onApplied, close) {
   const s = state.shapes;
-  const tolerance = h('input', { type: 'number', min: '0', max: '100', step: '1', value: '10', 'aria-label': 'Tolerance in metres', class: 'short' });
+  const tolerance = h('input', { type: 'number', min: '0', max: '100', step: '1', value: '10', 'aria-label': 'Tolerance in metres', class: 'tol' });
   const rows = features.map((f) => {
     const sel = h('select', { 'aria-label': 'Line' }, h('option', { value: '' }, '— skip —'),
       [...s.ids].map(([id, name]) => h('option', { value: id }, `${name || id} (${id})`)));
@@ -322,7 +359,7 @@ function mapping({ features, skipped }, onApplied, close) {
     h('p', { class: 'hint' }, `${features.length} path(s) found${skipped ? `, ${skipped} other shape(s) ignored` : ''}. Choose the line of each one; paths sent to the same line are merged, and replace its current path.`),
     h('table', {}, h('tbody', {}, rows.map(({ f, sel, label }) => h('tr', {},
       h('td', {}, label), h('td', { class: 'hint' }, `${countPoints(f.lines)} pts`), h('td', {}, sel))))),
-    h('div', { class: 'row' }, h('label', {}, 'Simplify to about ', tolerance, ' m'),
+    h('div', { class: 'row' }, h('span', { class: 'field-inline' }, 'Simplify to about', tolerance, 'm'),
       h('button', { type: 'button', class: 'primary', onclick: apply }, 'Apply'),
       h('button', { type: 'button', onclick: close }, 'Cancel')));
   return box;
