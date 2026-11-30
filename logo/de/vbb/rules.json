@@ -1,0 +1,14 @@
+{
+  "modeLogos": {
+    "SUBURBAN": "brands/suburban.png",
+    "TRAM": "brands/tram.png",
+    "BUS": "brands/bus.png",
+    "SUBWAY": "brands/subway.png",
+    "FERRY": "brands/ferry.png",
+    "RAIL": "brands/rail.png",
+    "HIGHSPEED_RAIL": "brands/rail.png",
+    "REGIONAL_FAST_RAIL": "brands/rail.png",
+    "REGIONAL_RAIL": "brands/rail.png",
+    "NIGHT_RAIL": "brands/rail.png"
+  }
+}
