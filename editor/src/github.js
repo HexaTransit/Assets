@@ -171,6 +171,14 @@ export class GitHub {
     }
     if (!fork) throw new GitHubError('Your fork is not ready yet, please try again in a minute.', 504);
     const forkRepo = fork.full_name;
+    // A repository of the same name that is not a fork of the base repository (GitHub then names the real fork
+    // "Assets-1"), or one the token cannot write to, would only fail later with a bare "Not Found".
+    if (fork.fork === false || (fork.parent && fork.parent.full_name !== CONFIG.repo)) {
+      throw new GitHubError(`${forkRepo} exists but is not a fork of ${CONFIG.repo}. Rename or delete it on GitHub, then try again.`, 409);
+    }
+    if (fork.permissions && fork.permissions.push === false) {
+      throw new GitHubError(`The editor cannot write to ${forkRepo}. Log out and log in again, and grant the access GitHub asks for.`, 403);
+    }
     // The repository exists before its git data is copied: wait until the base branch can be read on the fork,
     // otherwise the first writes (blobs, trees, refs) answer "Not Found".
     let ready = false;
