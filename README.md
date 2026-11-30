@@ -244,6 +244,9 @@ and opens the pull request for you. The usual checks (including the app conformi
   the network's feeds from Transitous, so you do not type them by hand.
 - Rules: one form per field of `rules.json`, with a box to try a trip name against every pattern.
 - Rows you do not edit are written back unchanged, so the pull request only shows your changes.
+- Alerts: the line groups of `trafic.json` (what the service alerts screen lists): groups with their mode icon, title (with
+  translations) and logo; lines with id, name, logo image or colour badge, dark logo, disabled; move, reorder, delete, add the
+  lines of the Lines tab that are missing. A new network can be put on the alerts page and then get line paths.
 - Shapes: click a line to edit its path (replace it, add or remove segments, simplify it, or revert it to the
   repository's version), add a path to a line that has none, or import several lines at once from a GeoJSON
   (drawn with [geojson.io](https://geojson.io), for example). Paths are simplified to about 10 m, previewed and
@@ -267,7 +270,7 @@ and opens the pull request for you. The usual checks (including the app conformi
   someone else added commits to the branch). A merged PR offers to start over.
 - Links: `https://hexatransit.fr/assets/editor/#/fr-idf/shapes/IDFM%3AC01742` opens a network, a tab (`lines`, `rules`,
   `shapes`, `review`) and a line; the address follows what you do, so you can share it (or use it from the app to point to a line).
-- Not covered: the line groups of `trafic.json`: use a pull request as below.
+- Not covered: nothing of the network files; the structure of `.github/` and the PHP scripts stay pull requests as below.
 
 Maintainers: the login needs a small server-side exchange, see [`editor/README.md`](editor/README.md).
 Tests: `node --test editor/tests/*.test.mjs` (also run by the CI).

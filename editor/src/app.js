@@ -11,6 +11,7 @@ import { parseHash, route, setRoute } from './route.js';
 import { renderBrowseTab } from './tab-browse.js';
 import { renderLinesTab } from './tab-lines.js';
 import { renderRulesTab } from './tab-rules.js';
+import { renderAlertsTab } from './tab-alerts.js';
 import { renderShapesTab } from './tab-shapes.js';
 import { renderReviewTab } from './tab-review.js';
 
@@ -19,6 +20,7 @@ const TABS = [
   ['browse', 'Browse', 'folder', false],
   ['lines', 'Lines', 'list', true],
   ['rules', 'Rules', 'rules', true],
+  ['alerts', 'Alerts', 'alert', true],
   ['shapes', 'Shapes', 'map', true],
   ['review', 'Review & submit', 'pr', false],
 ];
@@ -141,7 +143,7 @@ function workspace(gh, { key, saved }) {
   const show = () => {
     draw();
     setRoute({ network: state.net?.id ?? null, tab: current });
-    const render = { browse: renderBrowseTab, lines: renderLinesTab, rules: renderRulesTab, shapes: renderShapesTab, review: renderReviewTab }[current];
+    const render = { browse: renderBrowseTab, lines: renderLinesTab, rules: renderRulesTab, alerts: renderAlertsTab, shapes: renderShapesTab, review: renderReviewTab }[current];
     render(panel, ctx);
   };
 

@@ -2,6 +2,7 @@ import { h, svg, clear, append } from './dom.js';
 import { icon } from './icons.js';
 import { mapEditor, segmentColor } from './map-editor.js';
 import { state, loadShapes, notify } from './state.js';
+import { lineIdsOf } from './groups.js';
 import { setRoute, takeRouteLine } from './route.js';
 import {
   countPoints, edited, featureChanged, featureLengthKm, guessLineId, isColor, lineLengthKm, parseImport,
@@ -26,9 +27,8 @@ export function renderShapesTab(root, ctx) {
   const s = state.shapes;
   root.append(h('h2', {}, `Line paths of ${state.net.id}`));
 
-  if (state.net.isNew) {
-    root.append(h('p', { class: 'hint' }, 'Paths belong to the lines listed in the trafic.json of a network. ' +
-      'Create the network first (pull request), then add its paths from the editor.'));
+  if (state.net.isNew && !state.trafic) {
+    root.append(h('p', { class: 'hint' }, 'Paths belong to the lines of the alerts page: add the network to it in Browse (settings), list its lines in the Alerts tab, then come back.'));
     return;
   }
   if (!s.loaded) {
@@ -43,10 +43,11 @@ export function renderShapesTab(root, ctx) {
     root.append(h('p', { class: 'hint' }, `The paths of this network are an external file (${s.declared}); the editor cannot change them.`));
     return;
   }
-  if (s.traficText === null) {
+  if (s.traficText === null && !(state.net.isNew && state.trafic)) {
     root.append(h('p', { class: 'hint' }, 'This network has no trafic.json: paths are attached to the lines it lists.'));
     return;
   }
+  if (state.groups) s.ids = lineIdsOf(state.groups); // lines added or renamed in the Alerts tab
 
   const featureOf = (id) => s.features.find((f) => String(f.props.lineId) === String(id));
   const routed = takeRouteLine();

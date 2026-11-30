@@ -88,3 +88,11 @@ status of `app-conformity-run.yml`) and the comment of that workflow, which the 
 - Renaming a network (`renameNetwork`) re-keys its draft, rewrites `agency_id` (text of untouched rows kept) and `companyId`, and
   moves every other file with its blob id (`fromSha` entries of the git tree: nothing is downloaded or uploaded again). The old
   folder is removed, uploads follow, and files found under the old folder still count as existing for the checks and previews.
+
+## Alerts page
+
+`src/groups.js` models the `lines` of trafic.json (groups: a header item, then lines) and mirrors the schema
+(`.github/models/trafic.schema.json`) and the logo check; items identical to the repository's are not checked, so legacy data never
+blocks a contribution. `state.groups` / `state.groupsBase` hold the edited and the original groups; the `lines` key is patched with
+`patchTrafic` (key order and layout kept: changing one line name changes one line of the file). Images referenced by the groups are
+sent with the pull request, and the lines of the groups are what the Shapes tab offers paths for.
