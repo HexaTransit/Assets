@@ -250,7 +250,7 @@ and opens the pull request for you. The usual checks (including the app conformi
 - Not covered: adding a country (flag and outline) and the line groups of `trafic.json`: use a pull request as below.
 
 Maintainers: the login needs a small server-side exchange, see [`editor/README.md`](editor/README.md).
-Tests: `node --test editor/tests/editor.test.mjs editor/tests/state.test.mjs editor/tests/dom.test.mjs editor/tests/shapes.test.mjs` (also run by the CI).
+Tests: `node --test editor/tests/*.test.mjs` (also run by the CI).
 
 ### How to Contribute via Pull Request
 
