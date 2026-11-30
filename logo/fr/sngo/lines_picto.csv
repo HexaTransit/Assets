@@ -10,4 +10,4 @@ agency_id;line_id;line_name;logoPath;type;isPriority;isNight
 "fr-sngo";"ATOUMOD007:Line:28:LOC";"8";"bus/8.png";"bus";"0";"0"
 "fr-sngo";"ATOUMOD007:Line:29:LOC";"9";"bus/9.png";"bus";"0";"0"
 "fr-sngo";"ATOUMOD007:Line:31:LOC";"11";"bus/11.png";"bus";"0";"0"
-"fr-sngo";"ATOUMOD007:Line:92:LOC";"DJF";"bus/DJF.png";"bus";"0";"1"
+"fr-sngo";"ATOUMOD007:Line:92:LOC";"DJF";"bus/DJF.png";"bus";"0";"0"
