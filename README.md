@@ -244,8 +244,10 @@ and opens the pull request for you. The usual checks (including the app conformi
   the network's feeds from Transitous, so you do not type them by hand.
 - Rules: one form per field of `rules.json`, with a box to try a trip name against every pattern.
 - Rows you do not edit are written back unchanged, so the pull request only shows your changes.
-- Not covered: adding a country (flag and outline), line groups of `trafic.json` and `shapes.geojson`: use a
-  pull request as below.
+- Shapes: import a GeoJSON (drawn with [geojson.io](https://geojson.io), for example), match each path to a line
+  of `trafic.json`, and the editor simplifies it (about 10 m), previews it and declares `"shapes"` in
+  `trafic.json` if needed. Very large networks are better generated with `generate_line_shapes.py`.
+- Not covered: adding a country (flag and outline) and the line groups of `trafic.json`: use a pull request as below.
 
 Maintainers: the login needs a small server-side exchange, see [`editor/README.md`](editor/README.md).
 Tests: `node --test editor/tests/editor.test.mjs editor/tests/state.test.mjs editor/tests/dom.test.mjs editor/tests/shapes.test.mjs` (also run by the CI).
