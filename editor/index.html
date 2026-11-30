@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HexaTransit Assets editor</title>
+  <meta name="robots" content="noindex">
+  <!-- Strict policy: scripts and styles only from this folder; network access limited to GitHub, Transitous and the OAuth Worker. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://raw.githubusercontent.com https://hexatransit.fr; connect-src https://api.github.com https://raw.githubusercontent.com https://api.transitous.org https://*.workers.dev; form-action 'none'; base-uri 'none'; frame-ancestors 'none'">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app"><p class="hint">Loading…</p></div>
+  <noscript>This editor needs JavaScript.</noscript>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

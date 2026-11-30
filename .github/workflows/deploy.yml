@@ -42,6 +42,9 @@ jobs:
       - name: Check network rules (rules.json)
         run: python .github/scripts/check_rules.py
 
+      - name: Test the web editor (editor/)
+        run: node --test editor/tests/editor.test.mjs editor/tests/state.test.mjs
+
   # En parallèle de `checks` : c'est le job le plus long (téléchargement des GTFS)
   gtfs-check:
     name: GTFS routes check

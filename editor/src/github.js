@@ -1,0 +1,154 @@
+import { CONFIG } from '../config.js';
+
+const API = 'https://api.github.com';
+const TOKEN_KEY = 'assets-editor-token';
+const STATE_KEY = 'assets-editor-oauth-state';
+
+export function getToken() {
+  try { return sessionStorage.getItem(TOKEN_KEY); } catch { return null; }
+}
+export function setToken(token) {
+  try {
+    if (token) sessionStorage.setItem(TOKEN_KEY, token);
+    else sessionStorage.removeItem(TOKEN_KEY);
+  } catch { /* storage unavailable: the user will log in again */ }
+}
+
+export function isConfigured() {
+  return Boolean(CONFIG.clientId && CONFIG.workerUrl);
+}
+
+/** Sends the visitor to GitHub. `public_repo` is needed to fork and open a PR. */
+export function startLogin() {
+  const state = crypto.randomUUID();
+  try { sessionStorage.setItem(STATE_KEY, state); } catch { /* checked on return */ }
+  const url = new URL('https://github.com/login/oauth/authorize');
+  url.searchParams.set('client_id', CONFIG.clientId);
+  url.searchParams.set('scope', 'public_repo');
+  url.searchParams.set('state', state);
+  url.searchParams.set('redirect_uri', location.origin + location.pathname);
+  location.assign(url);
+}
+
+/** Completes the login when GitHub sends the visitor back with ?code=. */
+export async function finishLogin() {
+  const params = new URLSearchParams(location.search);
+  const code = params.get('code');
+  if (!code) return null;
+  const state = params.get('state');
+  history.replaceState(null, '', location.pathname);
+  let expected = null;
+  try { expected = sessionStorage.getItem(STATE_KEY); sessionStorage.removeItem(STATE_KEY); } catch { /* */ }
+  if (!expected || expected !== state) throw new Error('Login refused: unexpected state. Please try again.');
+  const res = await fetch(`${CONFIG.workerUrl.replace(/\/$/, '')}/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, redirect_uri: location.origin + location.pathname }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) throw new Error(data.error || 'Login failed.');
+  setToken(data.access_token);
+  return data.access_token;
+}
+
+export class GitHubError extends Error {
+  constructor(message, status) { super(message); this.status = status; }
+}
+
+export class GitHub {
+  constructor(token) { this.token = token; }
+
+  async api(path, { method = 'GET', body } = {}) {
+    const res = await fetch(path.startsWith('http') ? path : API + path, {
+      method,
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${this.token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (res.status === 204) return null;
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new GitHubError(data.message || `GitHub error ${res.status}`, res.status);
+    return data;
+  }
+
+  user() { return this.api('/user'); }
+
+  /** Paths of all files of the repository (one call). */
+  async listFiles() {
+    const data = await this.api(`/repos/${CONFIG.repo}/git/trees/${CONFIG.baseBranch}?recursive=1`);
+    if (data.truncated) throw new GitHubError('The repository is too large to list; please report this.', 500);
+    return new Set(data.tree.filter((e) => e.type === 'blob').map((e) => e.path));
+  }
+
+  /** Text file of the base branch, or null when it does not exist. */
+  async readText(path) {
+    const url = `https://raw.githubusercontent.com/${CONFIG.repo}/${CONFIG.baseBranch}/${path.split('/').map(encodeURIComponent).join('/')}`;
+    const res = await fetch(url, { cache: 'no-cache' });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new GitHubError(`Cannot read ${path} (${res.status})`, res.status);
+    return res.text();
+  }
+
+  /**
+   * Opens a pull request with `changes` ([{path, text?, bytes?, remove?}]) from
+   * the contributor's fork. Reports progress through `onStep(message)`.
+   */
+  async submit({ login, branch, title, body, message, changes, onStep }) {
+    const [owner, name] = CONFIG.repo.split('/');
+    onStep('Preparing your fork…');
+    await this.api(`/repos/${CONFIG.repo}/forks`, { method: 'POST', body: {} }).catch((e) => {
+      if (e.status !== 422) throw e; // 422: already forked
+    });
+    let fork = null;
+    for (let i = 0; i < 30 && !fork; i++) {
+      try { fork = await this.api(`/repos/${login}/${name}`); } catch (e) {
+        if (e.status !== 404) throw e;
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
+    if (!fork) throw new GitHubError('Your fork is not ready yet, please try again in a minute.', 504);
+    const forkRepo = fork.full_name;
+
+    onStep('Creating a branch…');
+    const upstream = await this.api(`/repos/${CONFIG.repo}/git/ref/heads/${CONFIG.baseBranch}`);
+    const baseSha = upstream.object.sha;
+    const baseCommit = await this.api(`/repos/${CONFIG.repo}/git/commits/${baseSha}`);
+    await this.api(`/repos/${forkRepo}/git/refs`, {
+      method: 'POST', body: { ref: `refs/heads/${branch}`, sha: baseSha },
+    });
+
+    onStep('Uploading files…');
+    const tree = [];
+    for (const c of changes) {
+      if (c.remove) { tree.push({ path: c.path, mode: '100644', type: 'blob', sha: null }); continue; }
+      const blob = await this.api(`/repos/${forkRepo}/git/blobs`, {
+        method: 'POST',
+        body: c.bytes ? { content: toBase64(c.bytes), encoding: 'base64' } : { content: c.text, encoding: 'utf-8' },
+      });
+      tree.push({ path: c.path, mode: '100644', type: 'blob', sha: blob.sha });
+    }
+    const newTree = await this.api(`/repos/${forkRepo}/git/trees`, {
+      method: 'POST', body: { base_tree: baseCommit.tree.sha, tree },
+    });
+    const commit = await this.api(`/repos/${forkRepo}/git/commits`, {
+      method: 'POST', body: { message, tree: newTree.sha, parents: [baseSha] },
+    });
+    await this.api(`/repos/${forkRepo}/git/refs/heads/${branch}`, { method: 'PATCH', body: { sha: commit.sha } });
+
+    onStep('Opening the pull request…');
+    return this.api(`/repos/${owner}/${name}/pulls`, {
+      method: 'POST',
+      body: { title, body, head: `${login}:${branch}`, base: CONFIG.baseBranch, maintainer_can_modify: true },
+    });
+  }
+}
+
+export function toBase64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
