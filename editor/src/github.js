@@ -76,7 +76,11 @@ export class GitHub {
     });
     if (res.status === 204) return null;
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new GitHubError(data.message || `GitHub error ${res.status}`, res.status);
+    if (!res.ok) {
+      // Name the request: a bare "Not Found" does not say which of the many calls of a submission failed.
+      const where = path.replace(API, '').split('?')[0];
+      throw new GitHubError(`${data.message || `GitHub error ${res.status}`} (${method} ${where})`, res.status);
+    }
     return data;
   }
 
@@ -167,6 +171,16 @@ export class GitHub {
     }
     if (!fork) throw new GitHubError('Your fork is not ready yet, please try again in a minute.', 504);
     const forkRepo = fork.full_name;
+    // The repository exists before its git data is copied: wait until the base branch can be read on the fork,
+    // otherwise the first writes (blobs, trees, refs) answer "Not Found".
+    let ready = false;
+    for (let i = 0; i < 30 && !ready; i++) {
+      try { await this.api(`/repos/${forkRepo}/git/ref/heads/${CONFIG.baseBranch}`); ready = true; } catch (e) {
+        if (e.status !== 404 && e.status !== 409) throw e;
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
+    if (!ready) throw new GitHubError('Your fork is still being created, please try again in a minute.', 504);
 
     const upstream = await this.api(`/repos/${CONFIG.repo}/git/ref/heads/${CONFIG.baseBranch}`);
     const baseSha = upstream.object.sha;
