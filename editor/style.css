@@ -65,3 +65,10 @@ ul.plain li { padding: 3px 0; }
 .tag { font-size: 0.8em; border-radius: 4px; padding: 0 6px; border: 1px solid var(--line); }
 .tag.added { color: var(--good); } .tag.modified { color: var(--warn); } .tag.removed { color: var(--bad); }
 .result { margin: 10px 0; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 800px) { .split { grid-template-columns: 1fr; } }
+.map { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; position: sticky; top: 8px; }
+.map-svg { width: 100%; height: auto; max-height: 70vh; display: block; }
+input.short { width: 7.5em; }
+.row-inline { display: inline-flex; gap: 4px; align-items: center; }
+input[type=color] { width: 2.2em; height: 2em; padding: 0; border: 1px solid var(--line); background: none; }

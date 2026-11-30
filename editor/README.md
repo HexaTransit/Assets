@@ -42,4 +42,4 @@ followed by `/token`, and add its origin to `connect-src` in `index.html`.
 - Requested scope: `public_repo` (fork the repository and open a pull request).
   The token stays in the contributor's browser tab (`sessionStorage`) and expires.
 - Neither option stores or logs a token.
-- Tests: `node --test editor/tests/editor.test.mjs editor/tests/state.test.mjs editor/tests/dom.test.mjs`.
+- Tests: `node --test editor/tests/editor.test.mjs editor/tests/state.test.mjs editor/tests/dom.test.mjs editor/tests/shapes.test.mjs`.
