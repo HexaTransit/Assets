@@ -17,8 +17,10 @@ cannot live in a web page: this Worker does only that exchange.
    npx wrangler deploy
    npx wrangler secret put GITHUB_CLIENT_SECRET
    ```
-3. **Editor settings** — in `editor/config.js` set `clientId` and `workerUrl`
-   (the `*.workers.dev` address printed by `wrangler deploy`), then merge.
+3. **Editor settings** — in `editor/config.js` set `tokenUrl` to the `*.workers.dev`
+   address printed by `wrangler deploy` followed by `/token`, then merge.
+
+This is the alternative to `token.php`; see `editor/README.md`.
 
 ## Notes
 

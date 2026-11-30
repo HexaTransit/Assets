@@ -247,7 +247,7 @@ and opens the pull request for you. The usual checks (including the app conformi
 - Not covered: adding a country (flag and outline), line groups of `trafic.json` and `shapes.geojson`: use a
   pull request as below.
 
-Maintainers: the login needs a small OAuth Worker, see [`editor/worker/README.md`](editor/worker/README.md).
+Maintainers: the login needs a small server-side exchange, see [`editor/README.md`](editor/README.md).
 Tests: `node --test editor/tests/editor.test.mjs editor/tests/state.test.mjs` (also run by the CI).
 
 ### How to Contribute via Pull Request

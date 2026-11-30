@@ -40,7 +40,7 @@ function loginScreen(error) {
     error ? h('p', { class: 'err' }, error) : null,
     isConfigured()
       ? h('button', { type: 'button', class: 'primary', onclick: startLogin }, 'Log in with GitHub')
-      : h('p', { class: 'err' }, 'The editor is not configured yet: set clientId and workerUrl in editor/config.js (see editor/worker/README.md).'),
+      : h('p', { class: 'err' }, 'The editor is not configured yet: set clientId and tokenUrl in editor/config.js (see editor/README.md).'),
     h('p', { class: 'hint' }, 'The editor asks for the "public_repo" permission, only to fork the repository and open a pull request. ',
       'The token stays in this browser tab.'),
   );

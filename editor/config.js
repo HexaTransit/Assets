@@ -6,6 +6,7 @@ export const CONFIG = {
   // Public client id of the GitHub OAuth App (Settings > Developer settings).
   // Its callback URL must be the address of this page.
   clientId: 'Ov23liMdOFscVzlMhroa',
-  // Address of the Cloudflare Worker in editor/worker/ (exchanges the OAuth code).
-  workerUrl: '',
+  // Endpoint that exchanges the OAuth code for a token: token.php (same server)
+  // or the address of the Cloudflare Worker + /token. See editor/README.md.
+  tokenUrl: 'token.php',
 };

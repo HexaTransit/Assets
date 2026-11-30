@@ -18,7 +18,7 @@ export function setToken(token) {
 const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
 
 export function isConfigured() {
-  return Boolean(CONFIG.clientId && CONFIG.workerUrl);
+  return Boolean(CONFIG.clientId && CONFIG.tokenUrl);
 }
 
 /** Sends the visitor to GitHub. `public_repo` is needed to fork and open a PR. */
@@ -43,7 +43,7 @@ export async function finishLogin() {
   let expected = null;
   try { expected = sessionStorage.getItem(STATE_KEY); sessionStorage.removeItem(STATE_KEY); } catch { /* */ }
   if (!expected || expected !== state) throw new Error('Login refused: unexpected state. Please try again.');
-  const res = await fetch(`${CONFIG.workerUrl.replace(/\/$/, '')}/token`, {
+  const res = await fetch(CONFIG.tokenUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code, redirect_uri: redirectUri() }),
