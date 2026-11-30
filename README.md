@@ -233,6 +233,23 @@ Patterns are regular expressions, case-insensitive except `missionCode`
 `python .github/scripts/check_rules.py` checks the files (also run by CI);
 `php rules.php` shows the published result.
 
+### Web editor (no Git needed)
+
+[`editor/`](editor/) is a web page, published at `https://hexatransit.fr/assets/editor/`, to add or fix
+line logos (`lines_picto.csv`), the Transitous feeds of a network and its `rules.json` without using Git.
+You log in with GitHub; the editor forks the repository, commits your changes to a branch of your fork
+and opens the pull request for you. The usual checks (including the app conformity check) then run on it.
+
+- Lines: edit the table, upload a logo (png, jpg or webp); *Find lines from a stop* lists the `route_id`s of
+  the network's feeds from Transitous, so you do not type them by hand.
+- Rules: one form per field of `rules.json`, with a box to try a trip name against every pattern.
+- Rows you do not edit are written back unchanged, so the pull request only shows your changes.
+- Not covered: adding a country (flag and outline), line groups of `trafic.json` and `shapes.geojson`: use a
+  pull request as below.
+
+Maintainers: the login needs a small server-side exchange, see [`editor/README.md`](editor/README.md).
+Tests: `node --test editor/tests/editor.test.mjs editor/tests/state.test.mjs` (also run by the CI).
+
 ### How to Contribute via Pull Request
 
 1. **Fork** the repository and clone your fork locally.
