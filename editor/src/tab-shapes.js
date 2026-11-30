@@ -1,8 +1,15 @@
 import { h, svg, clear, append } from './dom.js';
+import { icon } from './icons.js';
 import { state, loadShapes, notify } from './state.js';
-import { countPoints, edited, guessLineId, isColor, parseImport, simplifyLines } from './shapes.js';
+import {
+  countPoints, edited, featureLengthKm, guessLineId, isColor, lineLengthKm, parseImport,
+  removeSegment, revertFeature, setLinePath, simplifyFeature,
+} from './shapes.js';
 
-let selected = null; // lineId highlighted in the preview
+let selected = null; // lineId being edited (it may have no path yet)
+
+const segmentColor = (i) => `hsl(${(i * 67) % 360} 75% 55%)`;
+const km = (n) => (n < 10 ? n.toFixed(1) : Math.round(n).toString());
 
 export function renderShapesTab(root, ctx) {
   clear(root);
@@ -33,9 +40,14 @@ export function renderShapesTab(root, ctx) {
   }
 
   const preview = h('div', { class: 'map' });
+  const detail = h('div');
   const list = h('tbody');
+  const missingBox = h('div');
   const importBox = h('div');
   const summary = h('p', { class: 'hint' });
+  const featureOf = (id) => s.features.find((f) => String(f.props.lineId) === String(id));
+
+  const select = (id) => { selected = id === selected ? null : id; draw(); if (selected) detail.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); };
 
   const draw = () => {
     clear(list);
@@ -43,7 +55,7 @@ export function renderShapesTab(root, ctx) {
       const id = String(f.props.lineId ?? '');
       const known = s.ids.has(id);
       list.append(h('tr', { class: id === selected ? 'edited' : '' },
-        h('td', {}, h('button', { type: 'button', class: 'link', onclick: () => { selected = id === selected ? null : id; draw(); } }, id || '(no lineId)'),
+        h('td', {}, h('button', { type: 'button', class: 'link', title: 'Edit the path of this line', onclick: () => select(id) }, id || '(no lineId)'),
           known ? null : h('span', { class: 'badge bad' }, ' not in trafic.json')),
         h('td', {}, h('input', {
           type: 'text', value: f.props.name ?? '', 'aria-label': 'Name',
@@ -51,28 +63,120 @@ export function renderShapesTab(root, ctx) {
         })),
         h('td', {}, colorInput(f)),
         h('td', {}, `${countPoints(f.lines)} pts`),
-        h('td', {}, h('button', {
-          type: 'button', class: 'small danger',
-          onclick: () => { s.features.splice(s.features.indexOf(f), 1); draw(); notify(); },
-        }, 'Delete'))));
+        h('td', {}, h('div', { class: 'row-inline' },
+          h('button', { type: 'button', class: 'small', onclick: () => select(id) }, icon('map', 14), 'Edit'),
+          h('button', {
+            type: 'button', class: 'small danger',
+            onclick: () => { s.features.splice(s.features.indexOf(f), 1); if (selected === id) selected = null; draw(); notify(); },
+          }, 'Delete')))));
     }
-    const missing = [...s.ids].filter(([id]) => !s.features.some((f) => String(f.props.lineId) === id));
-    summary.textContent = `${s.features.length} line path(s); ${missing.length} line(s) of trafic.json without a path` +
-      (missing.length ? ` (e.g. ${missing.slice(0, 4).map(([, n]) => n || '?').join(', ')})` : '') + '.';
+    const missing = [...s.ids].filter(([id]) => !featureOf(id));
+    summary.textContent = `${s.features.length} line path(s); ${missing.length} line(s) of trafic.json without a path.`;
+    drawMissing(missing);
     clear(preview);
     preview.append(drawMap(s.features, selected));
+    clear(detail);
+    if (selected) detail.append(lineDetail(selected, draw));
+  };
+
+  const drawMissing = (missing) => {
+    clear(missingBox);
+    if (!missing.length) return;
+    missingBox.append(h('details', { class: 'card' },
+      h('summary', {}, `${missing.length} line(s) without a path`),
+      h('ul', { class: 'plain' }, missing.map(([id, name]) => h('li', {},
+        `${name || '?'} `, h('code', {}, id), ' ',
+        h('button', { type: 'button', class: 'small', onclick: () => { selected = id; draw(); detail.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); } },
+          icon('plus', 14), 'Add a path'))))));
+  };
+
+  /** The editor of one line: segments, replace / add a path, simplify, revert. */
+  const lineDetail = (id) => {
+    const f = featureOf(id);
+    const name = f?.props.name || s.ids.get(id) || id;
+    const status = h('p', { class: 'hint', role: 'status' });
+    const tolerance = h('input', { type: 'number', min: '0', max: '100', step: '1', value: '10', 'aria-label': 'Tolerance in metres', class: 'short' });
+    const paste = h('textarea', { rows: 3, class: 'wide mono', placeholder: 'Paste GeoJSON here', 'aria-label': 'GeoJSON for this line' });
+    const file = h('input', { type: 'file', accept: '.geojson,.json,application/geo+json,application/json', hidden: true });
+    let mode = 'replace';
+
+    const applyText = (text) => {
+      let parsed;
+      try { parsed = parseImport(text); } catch { status.textContent = 'This is not valid GeoJSON.'; return; }
+      if (!parsed.features.length) { status.textContent = 'No line (LineString / MultiLineString) found.'; return; }
+      const color = parsed.features.map((x) => x.props.color || x.props.colour || x.props.stroke)
+        .map((c) => (/^[0-9a-f]{6}$/i.test(c || '') ? `#${c}` : c)).find((c) => isColor(c || ''));
+      const out = setLinePath(s.features, id, parsed.features.flatMap((x) => x.lines),
+        { mode, tolerance: Number(tolerance.value) || 0, name: s.ids.get(id) || '', color });
+      if (out.error) { status.textContent = out.error; return; }
+      notify();
+      draw();
+      detail.querySelector('[role=status]').textContent = `${mode === 'append' ? 'Added' : 'Path replaced'}: ${out.before} → ${out.after} points.`;
+    };
+    file.addEventListener('change', async () => {
+      const chosen = file.files[0];
+      file.value = '';
+      if (chosen) applyText(await chosen.text());
+    });
+    const pick = (m) => { mode = m; file.click(); };
+
+    const segments = f ? h('ul', { class: 'plain segments' }, f.lines.map((l, i) => h('li', {},
+      h('span', { class: 'swatch', style: `background:${segmentColor(i)};color:#000` }, String(i + 1)),
+      ` ${l.length} pts · ${km(lineLengthKm(l))} km `,
+      f.lines.length > 1
+        ? h('button', { type: 'button', class: 'small danger', onclick: () => { removeSegment(f, i); notify(); draw(); } }, icon('trash', 13), 'Remove')
+        : null))) : null;
+
+    return h('section', { class: 'card' },
+      h('h3', {}, `${name} `, h('code', {}, id)),
+      f
+        ? h('p', { class: 'hint' }, `${f.lines.length} segment(s) · ${countPoints(f.lines)} points · ${km(featureLengthKm(f))} km`
+          + (f.raw === null && f.base ? ' · edited' : ''))
+        : h('p', { class: 'hint' }, 'This line has no path yet: import one below.'),
+      segments,
+      h('div', { class: 'row' },
+        h('button', { type: 'button', class: 'primary', onclick: () => pick('replace') }, icon('upload', 16), f ? 'Replace the path…' : 'Import a path…'),
+        f ? h('button', { type: 'button', onclick: () => pick('append') }, icon('plus', 16), 'Add segments…') : null, file),
+      h('div', { class: 'row' },
+        h('label', {}, 'Simplify to about ', tolerance, ' m'),
+        f ? h('button', {
+          type: 'button',
+          onclick: () => {
+            const out = simplifyFeature(f, Number(tolerance.value) || 0);
+            notify();
+            draw();
+            detail.querySelector('[role=status]').textContent = `Simplified: ${out.before} → ${out.after} points.`;
+          },
+        }, 'Simplify the current path') : null),
+      h('details', {}, h('summary', {}, 'or paste GeoJSON'),
+        paste,
+        h('div', { class: 'row' },
+          h('button', { type: 'button', onclick: () => { mode = 'replace'; if (paste.value.trim()) applyText(paste.value); } }, f ? 'Replace with this' : 'Use this'),
+          f ? h('button', { type: 'button', onclick: () => { mode = 'append'; if (paste.value.trim()) applyText(paste.value); } }, 'Add as segments') : null)),
+      status,
+      h('div', { class: 'row' },
+        f && f.base ? h('button', {
+          type: 'button',
+          onclick: () => { revertFeature(f); notify(); draw(); detail.querySelector('[role=status]').textContent = 'Back to the path of the repository.'; },
+        }, icon('undo', 15), 'Revert this line') : null,
+        f ? h('button', {
+          type: 'button', class: 'danger',
+          onclick: () => { s.features.splice(s.features.indexOf(f), 1); selected = null; notify(); draw(); },
+        }, icon('trash', 15), 'Remove its path') : null,
+        h('button', { type: 'button', class: 'ghost', onclick: () => { selected = null; draw(); } }, icon('x', 15), 'Close')));
   };
 
   root.append(
     h('p', { class: 'hint' }, 'The app draws these paths on the service map. A path belongs to a line of trafic.json (lineId). ',
-      'Draw or export them with a tool such as ', h('a', { href: 'https://geojson.io', target: '_blank', rel: 'noopener' }, 'geojson.io'),
-      ', then import the GeoJSON here: the editor matches each path to a line, simplifies it to about 10 m and checks the result. ',
-      'Large networks can be generated with the script described in the README.'),
+      'Click a line to edit its path (replace it, add or remove segments, simplify it, revert it), or import several at once. ',
+      'Draw or export paths with a tool such as ', h('a', { href: 'https://geojson.io', target: '_blank', rel: 'noopener' }, 'geojson.io'),
+      '. Large networks can be generated with the script described in the README.'),
     importPanel(importBox, draw),
     h('div', { class: 'split' },
-      h('div', { class: 'table-wrap' }, summary, h('table', {},
+      h('div', {}, h('div', { class: 'table-wrap' }, summary, h('table', {},
         h('thead', {}, h('tr', {}, ['lineId', 'Name', 'Colour', 'Size', ''].map((t) => h('th', {}, t)))), list)),
-      preview),
+      missingBox),
+      h('div', { class: 'side' }, preview, detail)),
   );
   draw();
 }
@@ -86,10 +190,15 @@ function colorInput(f) {
   return h('span', { class: 'row-inline' }, picker, text);
 }
 
-/** Preview without map tiles: paths on a plain background. */
+/**
+ * Preview without map tiles. With a line selected, only that line is drawn (zoomed), each of its
+ * segments in its own colour, matching the numbers of the segment list.
+ */
 function drawMap(features, highlight) {
-  const pts = features.flatMap((f) => f.lines.flat());
-  if (!pts.length) return h('p', { class: 'hint' }, 'No path yet.');
+  const one = highlight ? features.find((f) => String(f.props.lineId) === highlight) : null;
+  const shown = one ? [one] : features;
+  const pts = shown.flatMap((f) => f.lines.flat());
+  if (!pts.length) return h('p', { class: 'hint' }, highlight ? 'This line has no path yet.' : 'No path yet.');
   let minLon = Infinity; let maxLon = -Infinity; let minLat = Infinity; let maxLat = -Infinity;
   for (const [lon, lat] of pts) {
     if (lon < minLon) minLon = lon; if (lon > maxLon) maxLon = lon;
@@ -101,19 +210,19 @@ function drawMap(features, highlight) {
   const pad = Math.max(w, hgt) * 0.04;
   const x = (lon) => ((lon - minLon) * k).toFixed(5);
   const y = (lat) => ((maxLat - lat)).toFixed(5);
-  const paths = features.map((f) => {
-    const d = f.lines.map((l) => l.map((p, i) => `${i ? 'L' : 'M'}${x(p[0])} ${y(p[1])}`).join('')).join('');
-    const on = !highlight || String(f.props.lineId) === highlight;
-    return svg('path', {
-      d, fill: 'none', stroke: isColor(f.props.color ?? '') ? f.props.color : '#888888',
-      'stroke-width': on && highlight ? 4 : 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-      'vector-effect': 'non-scaling-stroke', opacity: on ? 1 : 0.25,
-    });
-  });
-  return svg('svg', { viewBox: `${-pad} ${-pad} ${w + 2 * pad} ${hgt + 2 * pad}`, class: 'map-svg', role: 'img', 'aria-label': 'Preview of the line paths' }, paths);
+  const d = (l) => l.map((p, i) => `${i ? 'L' : 'M'}${x(p[0])} ${y(p[1])}`).join('');
+  const paths = one
+    ? one.lines.map((l, i) => svg('path', {
+      d: d(l), fill: 'none', stroke: segmentColor(i), 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke',
+    }))
+    : shown.map((f) => svg('path', {
+      d: f.lines.map(d).join(''), fill: 'none', stroke: isColor(f.props.color ?? '') ? f.props.color : '#888888',
+      'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke',
+    }));
+  return svg('svg', { viewBox: `${-pad} ${-pad} ${w + 2 * pad} ${hgt + 2 * pad}`, class: 'map-svg', role: 'img', 'aria-label': one ? 'Path of the selected line' : 'Preview of the line paths' }, paths);
 }
 
-// ---- Import -----------------------------------------------------------------
+// ---- Import of several lines ------------------------------------------------
 
 function importPanel(box, onApplied) {
   const file = h('input', { type: 'file', accept: '.geojson,.json,application/geo+json,application/json', hidden: true });
@@ -134,16 +243,16 @@ function importPanel(box, onApplied) {
   });
   paste.addEventListener('change', () => { if (paste.value.trim()) load(paste.value); });
 
-  box.append(h('section', { class: 'card' },
-    h('h3', {}, 'Import paths'),
-    h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => file.click() }, 'Import a GeoJSON file…'), file),
+  box.append(h('details', { class: 'card' },
+    h('summary', {}, 'Import the paths of several lines at once'),
+    h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => file.click() }, icon('upload', 16), 'Import a GeoJSON file…'), file),
     paste, result));
   return box;
 }
 
 function mapping({ features, skipped }, onApplied, close) {
   const s = state.shapes;
-  const tolerance = h('input', { type: 'number', min: '0', max: '100', step: '1', value: '10', 'aria-label': 'Tolerance in metres' });
+  const tolerance = h('input', { type: 'number', min: '0', max: '100', step: '1', value: '10', 'aria-label': 'Tolerance in metres', class: 'short' });
   const rows = features.map((f) => {
     const sel = h('select', { 'aria-label': 'Line' }, h('option', { value: '' }, '— skip —'),
       [...s.ids].map(([id, name]) => h('option', { value: id }, `${name || id} (${id})`)));
@@ -158,26 +267,19 @@ function mapping({ features, skipped }, onApplied, close) {
       if (!sel.value) continue;
       groups.set(sel.value, [...(groups.get(sel.value) || []), f]);
     }
-    let before = 0; let after = 0;
+    let before = 0; let after = 0; let done = 0;
     for (const [lineId, group] of groups) {
-      const lines = group.flatMap((g) => g.lines);
-      before += countPoints(lines);
-      const simplified = simplifyLines(lines, Number(tolerance.value) || 0);
-      after += countPoints(simplified);
-      if (!simplified.length) continue;
-      const existing = s.features.find((x) => String(x.props.lineId) === lineId);
-      const color = group.map((g) => g.props.color || g.props.colour || g.props.stroke).map((c) => (/^[0-9a-f]{6}$/i.test(c || '') ? `#${c}` : c)).find((c) => isColor(c || ''));
-      const props = existing ? { ...existing.props } : { lineId, ...(s.ids.get(lineId) ? { name: s.ids.get(lineId) } : {}) };
-      props.lineId = lineId;
-      if (color && !existing?.props.color) props.color = color.toUpperCase();
-      const feature = { props, lines: simplified, raw: null };
-      if (existing) s.features[s.features.indexOf(existing)] = feature;
-      else s.features.push(feature);
+      const color = group.map((g) => g.props.color || g.props.colour || g.props.stroke)
+        .map((c) => (/^[0-9a-f]{6}$/i.test(c || '') ? `#${c}` : c)).find((c) => isColor(c || ''));
+      const out = setLinePath(s.features, lineId, group.flatMap((g) => g.lines),
+        { mode: 'replace', tolerance: Number(tolerance.value) || 0, name: s.ids.get(lineId) || '', color });
+      before += out.before; after += out.after;
+      if (!out.error) done++;
     }
     notify();
     onApplied();
     clear(box);
-    box.append(h('p', { class: 'ok' }, `${groups.size} line path(s) imported: ${before} → ${after} points.`));
+    box.append(h('p', { class: 'ok' }, `${done} line path(s) imported: ${before} → ${after} points.`));
   };
   const box = h('div');
   append(box,

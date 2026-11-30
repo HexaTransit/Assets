@@ -244,9 +244,11 @@ and opens the pull request for you. The usual checks (including the app conformi
   the network's feeds from Transitous, so you do not type them by hand.
 - Rules: one form per field of `rules.json`, with a box to try a trip name against every pattern.
 - Rows you do not edit are written back unchanged, so the pull request only shows your changes.
-- Shapes: import a GeoJSON (drawn with [geojson.io](https://geojson.io), for example), match each path to a line
-  of `trafic.json`, and the editor simplifies it (about 10 m), previews it and declares `"shapes"` in
-  `trafic.json` if needed. Very large networks are better generated with `generate_line_shapes.py`.
+- Shapes: click a line to edit its path (replace it, add or remove segments, simplify it, or revert it to the
+  repository's version), add a path to a line that has none, or import several lines at once from a GeoJSON
+  (drawn with [geojson.io](https://geojson.io), for example). Paths are simplified to about 10 m, previewed and
+  checked, and `"shapes"` is declared in `trafic.json` if needed. Very large networks are better generated with
+  `generate_line_shapes.py`.
 - Network identity: name, city, logo and alerts URL of a network (the header of its `trafic.json`; only the
   changed lines appear in the pull request).
 - Networks and countries: create or delete a network, or a whole country (code, names, flag and an outline
