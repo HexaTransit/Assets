@@ -1,4 +1,4 @@
-import { h, clear } from './dom.js';
+import { h, append, clear } from './dom.js';
 import { state, collectProblems, computeChanges } from './state.js';
 
 export function renderReviewTab(root, { gh }) {
@@ -46,7 +46,7 @@ export function renderReviewTab(root, { gh }) {
     }
   });
 
-  root.append(
+  append(root,
     h('h2', {}, 'Review and submit'),
     problems('Fix these before submitting', errors, 'err'),
     problems('Worth a look', warnings, 'warn'),

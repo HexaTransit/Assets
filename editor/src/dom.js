@@ -14,6 +14,12 @@ export function h(tag, props = {}, ...children) {
   return el;
 }
 
+/** Appends children, skipping null/undefined/false (append() would write them as text). */
+export function append(el, ...children) {
+  el.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
+  return el;
+}
+
 export function clear(el) {
   el.replaceChildren();
   return el;
