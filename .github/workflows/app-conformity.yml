@@ -1,0 +1,176 @@
+# Vérifie qu'une pull request reste lisible par l'appli HexaTransit : les
+# données publiées (rules.php, lines_picto.php, trafic.php, countries.php),
+# calculées sur la PR, sont passées aux vrais analyseurs de l'appli, puis la
+# suite de tests de l'appli est relancée avec les règles de la PR
+# (test/fixtures/rules.json).
+#
+# Secret facultatif : APP_REPO_TOKEN (lecture du dépôt HexaTransit/HexaTransit
+# s'il est privé). Sans lui, github.token est utilisé.
+name: App conformity
+
+on:
+  pull_request:
+    branches: ["*"]
+    paths:
+      - "logo/**"
+      - "*.php"
+      - ".github/workflows/app-conformity.yml"
+  workflow_dispatch:
+    inputs:
+      app_ref:
+        description: "Branche de l'appli à tester"
+        default: dev
+
+permissions:
+  contents: read
+  pull-requests: write   # commentaire sur la PR
+  models: read           # GitHub Models (explication de l'échec)
+
+concurrency:
+  group: app-conformity-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_REF: ${{ inputs.app_ref || 'dev' }}
+
+jobs:
+  app-conformity:
+    name: Données ↔ appli
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout Assets (PR)
+        uses: actions/checkout@v6
+        with:
+          path: assets
+
+      - name: Checkout app
+        uses: actions/checkout@v6
+        with:
+          repository: HexaTransit/HexaTransit
+          ref: ${{ env.APP_REF }}
+          token: ${{ secrets.APP_REPO_TOKEN || github.token }}
+          path: app
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+
+      - name: Compute published data from the PR
+        run: |
+          mkdir -p "$RUNNER_TEMP/published"
+          cd assets
+          php rules.php       > "$RUNNER_TEMP/published/rules.json"
+          php lines_picto.php > "$RUNNER_TEMP/published/lines_picto.csv"
+          php trafic.php      > "$RUNNER_TEMP/published/trafic.json"
+          php countries.php   > "$RUNNER_TEMP/published/countries.json"
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.29.2"
+          channel: stable
+          cache: true
+
+      - name: Get app dependencies
+        working-directory: app
+        run: flutter pub get
+
+      # Les tests de l'appli s'appuient sur une copie des règles : on la remplace
+      # par celles de la PR, pour voir si les comportements attendus tiennent.
+      - name: Use the PR rules as test fixture
+        run: cp "$RUNNER_TEMP/published/rules.json" app/test/fixtures/rules.json
+
+      - name: Data conformity (parsers of the app)
+        working-directory: app
+        env:
+          ASSETS_PUBLISHED_DIR: ${{ runner.temp }}/published
+        run: |
+          set -o pipefail
+          flutter test test/assets_conformity_test.dart 2>&1 | tee "$RUNNER_TEMP/conformity.log"
+
+      - name: App test suite with the PR rules
+        working-directory: app
+        env:
+          ASSETS_PUBLISHED_DIR: ${{ runner.temp }}/published
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee "$RUNNER_TEMP/suite.log"
+
+      # Commentaire sur la PR quand un test échoue : explication par un modèle
+      # GitHub Models, sinon extrait brut du journal. Pas pour les forks (token
+      # en lecture seule) : le résumé du job reste disponible.
+      - name: Prepare failure report
+        id: report
+        if: failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          cd assets
+          git fetch --no-tags --depth=200 origin "$BASE_REF" || true
+          {
+            echo "Fin du journal des tests de l'appli :"
+            echo '```'
+            cat "$RUNNER_TEMP/conformity.log" "$RUNNER_TEMP/suite.log" 2>/dev/null | tail -n 120
+            echo '```'
+            echo
+            echo "Diff de la PR (tronqué) :"
+            echo '```diff'
+            git diff "origin/$BASE_REF...HEAD" -- . ':!*.png' ':!*.jpg' ':!*.webp' ':!*.svg' ':!*.geojson' | head -n 400
+            echo '```'
+          } > "$RUNNER_TEMP/prompt.txt"
+          {
+            echo "Tu aides à relire une pull request du dépôt Assets de l'appli mobile HexaTransit."
+            echo "Les données du dépôt (rules.json, lines_picto.csv, trafic.json, countries) sont lues par l'appli ;"
+            echo "un test de l'appli vient d'échouer avec ces données."
+            echo "Réponds en français, en Markdown court : 1) la cause probable de l'échec,"
+            echo "2) le fichier et la ligne concernés d'après le diff, 3) le correctif proposé."
+            echo "Si le diff n'explique pas l'échec, dis-le. Ne fais aucune autre remarque."
+          } > "$RUNNER_TEMP/system.txt"
+
+      - name: Explain the failure (GitHub Models)
+        id: ai
+        if: failure() && steps.report.outcome == 'success'
+        continue-on-error: true
+        uses: actions/ai-inference@v1
+        with:
+          prompt-file: ${{ runner.temp }}/prompt.txt
+          system-prompt-file: ${{ runner.temp }}/system.txt
+          max-tokens: 1200
+
+      - name: Comment on the PR
+        if: failure() && steps.report.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          AI_RESPONSE_FILE: ${{ steps.ai.outputs.response-file }}
+        run: |
+          {
+            echo "### ❌ Conformité Assets ↔ appli"
+            echo
+            echo "Les données de cette PR font échouer les tests de l'appli (HexaTransit/HexaTransit@$APP_REF)."
+            echo
+            if [ -n "$AI_RESPONSE_FILE" ] && [ -s "$AI_RESPONSE_FILE" ]; then
+              cat "$AI_RESPONSE_FILE"
+            else
+              echo "<details><summary>Journal des tests</summary>"
+              echo
+              echo '```'
+              cat "$RUNNER_TEMP/conformity.log" "$RUNNER_TEMP/suite.log" 2>/dev/null | tail -n 60
+              echo '```'
+              echo "</details>"
+            fi
+            echo
+            echo "<sub>Commentaire automatique, mis à jour à chaque push. Journal complet : onglet Actions.</sub>"
+          } > "$RUNNER_TEMP/comment.md"
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md" --edit-last --create-if-none
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Conformité Assets ↔ appli"
+            echo "- Appli testée : \`HexaTransit/HexaTransit@$APP_REF\`"
+            echo "- Résultat : **${{ job.status }}**"
+          } >> "$GITHUB_STEP_SUMMARY"
