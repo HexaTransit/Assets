@@ -1,0 +1,63 @@
+# Browser tests of the web editor (editor/): the real editor in Chrome, GitHub, Transitous and the map tiles being
+# answered locally from the files of the repository (see editor/tests/e2e/harness.mjs). The unit tests of the editor
+# run in deploy.yml (node --test). Nothing here needs a secret, so it is safe on pull requests from forks.
+name: Editor browser tests
+
+on:
+  pull_request:
+    paths:
+      - "editor/**"
+      - ".github/workflows/editor-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "editor/**"
+      - ".github/workflows/editor-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: editor-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    name: Editor in Chrome
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install the test tooling
+        working-directory: editor/tests/e2e
+        run: npm install --no-audit --no-fund
+
+      # Google Chrome is preinstalled on the runner (playwright-core drives it, no download).
+      - name: Run the browser tests
+        working-directory: editor/tests/e2e
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          failed=0
+          for t in map-edit line-tools drafts-routes submit-pr countries-rename alerts; do
+            echo "::group::$t"
+            # one retry: a browser test can hit a slow runner
+            node "$t.mjs" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/shots" || { echo "retrying $t"; node "$t.mjs" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/shots"; } || failed=1
+            echo "::endgroup::"
+          done
+          exit $failed
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: editor-screenshots
+          path: ${{ runner.temp }}/shots
+          retention-days: 7
+          if-no-files-found: ignore

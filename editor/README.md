@@ -96,3 +96,20 @@ status of `app-conformity-run.yml`) and the comment of that workflow, which the 
 blocks a contribution. `state.groups` / `state.groupsBase` hold the edited and the original groups; the `lines` key is patched with
 `patchTrafic` (key order and layout kept: changing one line name changes one line of the file). Images referenced by the groups are
 sent with the pull request, and the lines of the groups are what the Shapes tab offers paths for.
+
+The browser tests run in the CI (`.github/workflows/editor-tests.yml`, on every change of `editor/`): Chrome is preinstalled on the runner, and
+the screenshots are kept as an artifact for a week.
+
+## Security notes and known limits
+
+- **Token scope.** The login asks for `public_repo`, the smallest classic OAuth scope that lets the editor fork the repository and open a
+  pull request. It also lets the token write to any public repository the visitor can write to. The token lives in `sessionStorage` of
+  the tab (gone when the tab closes) and expires after 8 h. A **GitHub App** (user-to-server token limited to forks and pull requests) would
+  narrow it, at the price of every contributor installing the app on their fork: not done.
+- **No third-party script.** Leaflet is vendored; the Content-Security-Policy (`index.html`) only allows this folder's scripts and styles,
+  and network access to GitHub, Transitous, the Worker / `token.php` and the tile server. Images from contributors are checked by their
+  bytes, SVG is rasterised without running it.
+- **Drafts** are stored in the browser (IndexedDB), including uploaded images; log out and clear the site data on a shared computer.
+- **GTFS route ids** (`line_id`) cannot be verified from the browser: Transitous has no endpoint that tells whether a route id exists, and
+  the GTFS archives are too large and not served with CORS. The check runs in the CI of the pull request (`check_transitous_routes.py`) and
+  its result is shown in the Review tab; the *Find lines from a stop* tool offers real route ids.

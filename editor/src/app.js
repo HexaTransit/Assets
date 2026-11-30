@@ -137,7 +137,8 @@ function workspace(gh, { key, saved }) {
     setBusy: (busy) => panel.classList.toggle('busy', busy),
     onOpened: () => { current = 'lines'; show(); },
     onSubmitted: () => { persist(); draw(); },
-    startOver: () => { clearDraft(key); history.replaceState(null, '', location.pathname); location.reload(); },
+    // no autosave while leaving (it would write the work back), and wait for the draft to be deleted before reloading
+    startOver: async () => { autosave = false; await clearDraft(key); history.replaceState(null, '', location.pathname); location.reload(); },
   };
 
   const show = () => {
