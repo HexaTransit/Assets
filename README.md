@@ -259,6 +259,9 @@ and opens the pull request for you. The usual checks (including the app conformi
 - Everything done in one session (several networks, countries, deletions) goes into a single pull request.
 - Your work is saved in your browser as you go (IndexedDB): after a closed tab or an expired session, the editor offers to
   restore it. Before sending, it checks that nobody changed the same files on `main` meanwhile (they would be overwritten).
+- After sending, the Review tab follows the pull request: state, checks (with the reason when the app's tests fail) and, if
+  something must be fixed, **Update the pull request** rebuilds its branch from the current work (no second PR; it is refused if
+  someone else added commits to the branch). A merged PR offers to start over.
 - Links: `https://hexatransit.fr/assets/editor/#/fr-idf/shapes/IDFM%3AC01742` opens a network, a tab (`lines`, `rules`,
   `shapes`, `review`) and a line; the address follows what you do, so you can share it (or use it from the app to point to a line).
 - Not covered: the line groups of `trafic.json`: use a pull request as below.

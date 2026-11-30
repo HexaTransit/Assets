@@ -93,6 +93,10 @@ async function main() {
 function workspace(gh, { key, saved }) {
   let current = 'browse';
   let autosave = !saved; // never overwrite a saved draft before the visitor chose what to do with it
+  function persist() {
+    if (!autosave) return;
+    if (computeChanges().length === 0) clearDraft(key); else saveDraft(key, snapshotState());
+  }
   const notices = h('div');
   const panel = h('main', { class: 'panel' });
   const tabBar = h('nav', { class: 'tabs', role: 'tablist' });
@@ -129,7 +133,8 @@ function workspace(gh, { key, saved }) {
     gh,
     setBusy: (busy) => panel.classList.toggle('busy', busy),
     onOpened: () => { current = 'lines'; show(); },
-    onSubmitted: () => { clearDraft(key); },
+    onSubmitted: () => { persist(); draw(); },
+    startOver: () => { clearDraft(key); history.replaceState(null, '', location.pathname); location.reload(); },
   };
 
   const show = () => {
@@ -143,10 +148,6 @@ function workspace(gh, { key, saved }) {
   subscribe(debounce(draw, 200));
 
   // ---- Draft kept in this browser ----
-  const persist = () => {
-    if (!autosave) return;
-    if (computeChanges().length === 0) clearDraft(key); else saveDraft(key, snapshotState());
-  };
   subscribe(debounce(persist, 1200));
   window.addEventListener('pagehide', persist);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') persist(); });
@@ -155,7 +156,7 @@ function workspace(gh, { key, saved }) {
     const ago = Math.max(1, Math.round((Date.now() - saved.savedAt) / 60000));
     const when = ago < 90 ? `${ago} min ago` : ago < 2880 ? `${Math.round(ago / 60)} h ago` : `${Math.round(ago / 1440)} days ago`;
     const banner = h('section', { class: 'card banner' },
-      h('p', {}, h('strong', {}, 'Unsent work was saved in this browser'), ` (${when}): ${saved.drafts.length} network(s) opened, ${saved.uploads.length} image(s), `
+      h('p', {}, h('strong', {}, saved.pr ? `Work saved in this browser, already sent as pull request #${saved.pr.number}` : 'Unsent work was saved in this browser'), ` (${when}): ${saved.drafts.length} network(s) opened, ${saved.uploads.length} image(s), `
         + `${saved.newCountries.length + saved.deletedCountries.length + saved.deletedNetworks.length} country / deletion change(s).`),
       h('div', { class: 'row-inline' },
         h('button', {

@@ -69,6 +69,11 @@ export async function launch(repo, { headless = true, viewport = { width: 1280, 
   const context = await browser.newContext({ viewport, colorScheme });
   const TILE = fakeTile();
   const log = { requests: [], tiles: 0, failed: [] };
+  // A small fake of the GitHub API used to send a pull request (fork, branch, commit, PR, checks).
+  const backend = {
+    heads: new Map(), patches: [], commits: [], trees: [], pulls: [], checkRuns: [], statuses: [], comments: [],
+    merged: false, closed: false, counter: 0,
+  };
   await context.addInitScript(() => { sessionStorage.setItem('assets-editor-token', 'fake-token'); });
 
   await context.route('https://api.github.com/**', async (route) => {
@@ -76,7 +81,40 @@ export async function launch(repo, { headless = true, viewport = { width: 1280, 
     const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
     if (url.pathname === '/user') return json({ login: 'tester', avatar_url: '' });
-    if (url.pathname.includes('/git/ref/heads/')) return json({ object: { sha: 'basecommit0' } });
+    const method = route.request().method();
+    const path = url.pathname;
+    const body = route.request().postData() ? JSON.parse(route.request().postData()) : null;
+    const send = (status, data) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(data) });
+    if (method === 'GET' && path === '/repos/HexaTransit/Assets/git/ref/heads/main') return json({ object: { sha: 'basecommit0' } });
+    if (method === 'GET' && /^\/repos\/tester\/Assets\/git\/ref\/heads\/(.+)$/.test(path)) {
+      const sha = backend.heads.get(decodeURIComponent(path.split('/heads/')[1]));
+      return sha ? json({ object: { sha } }) : send(404, { message: 'Not Found' });
+    }
+    if (method === 'POST' && path.endsWith('/forks')) return send(202, {});
+    if (method === 'GET' && path === '/repos/tester/Assets') return json({ full_name: 'tester/Assets' });
+    if (method === 'GET' && path.endsWith('/git/commits/basecommit0')) return json({ tree: { sha: 'T0' } });
+    if (method === 'POST' && path === '/repos/tester/Assets/git/refs') { backend.heads.set(body.ref.replace('refs/heads/', ''), body.sha); return send(201, {}); }
+    if (method === 'POST' && path.endsWith('/git/blobs')) return send(201, { sha: `blob${++backend.counter}` });
+    if (method === 'POST' && path.endsWith('/git/trees')) { backend.trees.push(body); return send(201, { sha: `tree${++backend.counter}` }); }
+    if (method === 'POST' && path.endsWith('/git/commits')) { const sha = `commit${++backend.counter}`; backend.commits.push({ ...body, sha }); return send(201, { sha }); }
+    if (method === 'PATCH' && /\/git\/refs\/heads\/(.+)$/.test(path)) {
+      const branch = decodeURIComponent(path.split('/heads/')[1]);
+      backend.heads.set(branch, body.sha); backend.patches.push({ branch, ...body }); return json({});
+    }
+    if (method === 'POST' && path === '/repos/HexaTransit/Assets/pulls') {
+      const pr = { number: 100 + backend.pulls.length, branch: body.head.split(':')[1], request: body };
+      backend.pulls.push(pr);
+      return send(201, { number: pr.number, html_url: `https://github.com/HexaTransit/Assets/pull/${pr.number}`, state: 'open', merged: false, head: { sha: backend.heads.get(pr.branch) } });
+    }
+    const pullGet = /^\/repos\/HexaTransit\/Assets\/pulls\/(\d+)$/.exec(path);
+    if (method === 'GET' && pullGet) {
+      const pr = backend.pulls.find((x) => x.number === Number(pullGet[1]));
+      if (!pr) return send(404, { message: 'Not Found' });
+      return json({ number: pr.number, html_url: `https://github.com/HexaTransit/Assets/pull/${pr.number}`, state: backend.closed || backend.merged ? 'closed' : 'open', merged: backend.merged, head: { sha: backend.heads.get(pr.branch) } });
+    }
+    if (method === 'GET' && /\/commits\/[^/]+\/check-runs$/.test(path)) return json({ check_runs: backend.checkRuns });
+    if (method === 'GET' && /\/commits\/[^/]+\/status$/.test(path)) return json({ statuses: backend.statuses });
+    if (method === 'GET' && /\/issues\/\d+\/comments$/.test(path)) return json(backend.comments);
     if (url.pathname.endsWith('/git/trees/main')) return json({ truncated: false, tree });
     const blob = /\/git\/blobs\/(sha\d+)$/.exec(url.pathname);
     if (blob) {
@@ -102,5 +140,5 @@ export async function launch(repo, { headless = true, viewport = { width: 1280, 
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
   await page.goto(`http://127.0.0.1:${port}/editor/`);
-  return { page, errors, log, port, close: async () => { await browser.close(); server.close(); } };
+  return { page, errors, log, backend, port, close: async () => { await browser.close(); server.close(); } };
 }

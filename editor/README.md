@@ -72,3 +72,10 @@ node screens.mjs <path of this repository> <folder for the screenshots>      # l
 - `src/route.js` defines the links `#/<network>/<tab>/<line>`. The OAuth login keeps them (`startLogin` stores the hash).
 - Before a submission, `GitHub.submit({ baseShas })` compares the blob id of every file to send with the ones read at the start
   (or saved in the draft): whole files are written, so a file that changed upstream is refused instead of being overwritten.
+
+## Pull request follow-up
+
+`GitHub.submit({ existing })` force-updates the branch of the pull request opened by the editor with a fresh commit on the base
+branch (state of the base branch + the current work), after checking that the branch still points to the commit the editor
+pushed last. `GitHub.prStatus()` reads the pull request, its check runs, its commit statuses (the `Data ↔ app conformity`
+status of `app-conformity-run.yml`) and the comment of that workflow, which the Review tab shows.

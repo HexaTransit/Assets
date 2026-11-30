@@ -241,3 +241,10 @@ input.tol { width: 4.6em; padding: 5px 8px; }
 tr.flash td { animation: flash 2.4s ease-out; }
 .banner { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .banner p { margin: 0; }
+
+.pr-card .le-head h3 { margin: 0; }
+ul.checks li { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+li.check.success .icon { color: var(--good); }
+li.check.failure .icon { color: var(--bad); }
+li.check.pending .icon, li.check.waiting .icon { color: var(--warn); }
+pre.log { white-space: pre-wrap; max-height: 280px; overflow: auto; background: var(--surface-2); border-radius: 8px; padding: 10px; margin: 6px 0; }
