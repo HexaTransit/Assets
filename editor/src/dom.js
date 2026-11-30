@@ -20,6 +20,15 @@ export function append(el, ...children) {
   return el;
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+/** Same as h() for SVG elements. */
+export function svg(tag, attrs = {}, ...children) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined && v !== false) el.setAttribute(k, v);
+  append(el, ...children);
+  return el;
+}
+
 export function clear(el) {
   el.replaceChildren();
   return el;

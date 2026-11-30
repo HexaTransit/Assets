@@ -5,6 +5,7 @@ import { state, subscribe, indexRepository, collectProblems, computeChanges } fr
 import { renderNetworkTab } from './tab-network.js';
 import { renderLinesTab } from './tab-lines.js';
 import { renderRulesTab } from './tab-rules.js';
+import { renderShapesTab } from './tab-shapes.js';
 import { renderReviewTab } from './tab-review.js';
 
 const app = document.getElementById('app');
@@ -12,6 +13,7 @@ const TABS = [
   ['network', 'Network'],
   ['lines', 'Lines'],
   ['rules', 'Rules'],
+  ['shapes', 'Shapes'],
   ['review', 'Review & submit'],
 ];
 
@@ -95,7 +97,7 @@ function workspace(gh) {
 
   const show = () => {
     draw();
-    const render = { network: renderNetworkTab, lines: renderLinesTab, rules: renderRulesTab, review: renderReviewTab }[current];
+    const render = { network: renderNetworkTab, lines: renderLinesTab, rules: renderRulesTab, shapes: renderShapesTab, review: renderReviewTab }[current];
     render(panel, ctx);
   };
 

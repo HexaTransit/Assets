@@ -1,5 +1,6 @@
 import { parseCsv, emptyCsv, serializeCsv } from './csv.js';
 import { logoRepoPath, validateNetwork, validateRows, validateRules } from './validate.js';
+import { declareShapes, parseShapesFile, serializeShapes, traficInfo, validateShapes } from './shapes.js';
 
 export const state = {
   token: null,
@@ -14,7 +15,12 @@ export const state = {
   feeds: [],
   trafic: null,           // {companyName, city, companyLogo, gtfsRTUrl} (new networks only)
   uploads: new Map(),     // repository path -> {bytes, ext}
+  shapes: emptyShapes(),  // line paths of the network (loaded when the Shapes tab opens)
 };
+
+function emptyShapes() {
+  return { loaded: false, path: 'shapes.geojson', features: [], original: null, traficText: null, ids: new Map(), declared: null, external: false };
+}
 
 const listeners = new Set();
 /** Registers a callback run each time the work changes. */
@@ -49,6 +55,7 @@ function resetWork() {
   state.feeds = [];
   state.trafic = null;
   state.uploads = new Map();
+  state.shapes = emptyShapes();
 }
 
 export async function openNetwork(gh, country, folder) {
@@ -61,6 +68,28 @@ export async function openNetwork(gh, country, folder) {
   state.csv = csv === null ? emptyCsv() : parseCsv(csv);
   state.rules = rules === null ? {} : JSON.parse(rules);
   state.feeds = transitous === null ? [] : (JSON.parse(transitous).feeds || []);
+}
+
+/** Loads trafic.json and the line paths of the current network (once). */
+export async function loadShapes(gh) {
+  const s = state.shapes;
+  if (s.loaded) return;
+  if (state.net.isNew) { s.loaded = true; return; }
+  const dir = networkDir();
+  s.traficText = await gh.readText(`${dir}/${FILES.trafic}`);
+  if (s.traficText !== null) {
+    const info = traficInfo(s.traficText);
+    s.ids = info.ids;
+    s.declared = info.declared;
+    if (info.declared && /^[a-z][a-z0-9+.-]*:\/\//i.test(info.declared)) s.external = true;
+    else if (info.declared) s.path = info.declared.replace(/^\//, '');
+  }
+  if (!s.external) {
+    const full = s.path.startsWith('logo/') ? s.path : `${dir}/${s.path}`;
+    s.original = await gh.readText(full);
+    if (s.original !== null) s.features = parseShapesFile(s.original);
+  }
+  s.loaded = true;
 }
 
 export function createNetwork(country, folder) {
@@ -132,6 +161,20 @@ export function computeChanges() {
     push(FILES.trafic, json(entry, 4), false);
   }
 
+  const s = state.shapes;
+  if (s.loaded && !s.external && !state.net.isNew) {
+    const text = serializeShapes(s.features);
+    const shapesPath = s.path.startsWith('logo/') ? s.path : `${dir}/${s.path}`;
+    if (text !== (s.original === null ? '' : s.original.replace(/\r\n/g, '\n'))) {
+      if (!s.features.length) changes.push({ path: shapesPath, remove: true, kind: 'removed' });
+      else changes.push({ path: shapesPath, text, kind: s.original === null ? 'added' : 'modified' });
+    }
+    if (s.features.length && s.traficText !== null && !s.declared) {
+      const declared = declareShapes(s.traficText, s.path);
+      if (declared.text) changes.push({ path: `${dir}/${FILES.trafic}`, text: declared.text, kind: 'modified' });
+    }
+  }
+
   for (const path of referencedLogos()) {
     const up = state.uploads.get(path);
     if (up) changes.push({ path, bytes: up.bytes, kind: state.tree.has(path) ? 'modified' : 'added' });
@@ -154,6 +197,19 @@ export function collectProblems() {
     if (!state.trafic.companyLogo) errors.push('alerts page: a network logo is required');
     else if (!hasFile(logoRepoPath(state.trafic.companyLogo, dir))) errors.push('alerts page: network logo not found');
     if (state.trafic.gtfsRTUrl && !/^https?:\/\//.test(state.trafic.gtfsRTUrl)) errors.push('alerts page: the GTFS-RT URL must start with http(s)://');
+  }
+  const s = state.shapes;
+  if (s.loaded && !s.external && s.features.length) {
+    if (s.traficText === null) errors.push('shapes: paths belong to lines of trafic.json, and this network has none');
+    else {
+      const size = new TextEncoder().encode(serializeShapes(s.features)).length;
+      errors.push(...validateShapes(s.features, s.ids, size).map((e) => `shapes: ${e}`));
+      if (!s.declared) {
+        const declared = declareShapes(s.traficText, s.path);
+        if (declared.error) errors.push(`shapes: ${declared.error}`);
+        else if (declared.reformatted) warnings.push('trafic.json will be reformatted when "shapes" is declared in it');
+      }
+    }
   }
   for (const c of computeChanges()) {
     if (c.bytes && c.kind === 'modified') warnings.push(`${c.path} replaces an existing image`);
