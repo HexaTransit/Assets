@@ -99,3 +99,72 @@ test('submit goes on when the files are unchanged', async () => {
   assert.equal(pr.number, 1);
   assert.ok(calls.includes('POST /repos/HexaTransit/Assets/pulls'));
 });
+
+function fakeApi(handler) {
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const u = new URL(String(url));
+    const call = { method: init.method || 'GET', path: u.pathname, body: init.body ? JSON.parse(init.body) : null };
+    calls.push(call);
+    const out = handler(call);
+    return { status: out.status ?? 200, ok: (out.status ?? 200) < 400, json: async () => out.json ?? {}, text: async () => '' };
+  };
+  return calls;
+}
+
+const submitArgs = (extra = {}) => ({
+  login: 'u', branch: 'editor/x', title: 't', body: '', message: 'm', onStep() {},
+  changes: [{ path: 'a', text: 'x', kind: 'modified' }], ...extra,
+});
+const updateHandler = (headSha) => (c) => {
+  if (c.path.endsWith('/forks')) return { status: 202 };
+  if (c.path === '/repos/u/Assets') return { json: { full_name: 'u/Assets' } };
+  if (c.path.endsWith('/git/ref/heads/main')) return { json: { object: { sha: 'BASE' } } };
+  if (c.path.endsWith('/git/ref/heads/editor/x')) return { json: { object: { sha: headSha } } };
+  if (c.path.includes('/git/commits/BASE')) return { json: { tree: { sha: 'T0' } } };
+  if (c.path.endsWith('/git/blobs')) return { status: 201, json: { sha: 'B1' } };
+  if (c.path.endsWith('/git/trees')) return { status: 201, json: { sha: 'T1' } };
+  if (c.path.endsWith('/git/commits')) return { status: 201, json: { sha: 'C2' } };
+  if (c.path.endsWith('/pulls/7')) return { json: { number: 7, html_url: 'https://github.com/HexaTransit/Assets/pull/7' } };
+  return {};
+};
+
+test('submit with an existing pull request: force-updates its branch, opens no second one', async () => {
+  const calls = fakeApi(updateHandler('OURS'));
+  const pr = await new GitHub('t').submit(submitArgs({ existing: { number: 7, headSha: 'OURS' } }));
+  const patch = calls.find((c) => c.method === 'PATCH');
+  assert.deepEqual(patch.body, { sha: 'C2', force: true });
+  assert.ok(!calls.some((c) => c.method === 'POST' && (c.path.endsWith('/pulls') || c.path.endsWith('/git/refs'))));
+  assert.deepEqual([pr.number, pr.headSha], [7, 'C2']);
+});
+
+test('submit with an existing pull request: a branch that moved is not overwritten', async () => {
+  const calls = fakeApi(updateHandler('SOMEONE-ELSE'));
+  await assert.rejects(new GitHub('t').submit(submitArgs({ existing: { number: 7, headSha: 'OURS' } })), (e) => e.status === 409 && /not made by this editor/.test(e.message));
+  assert.ok(!calls.some((c) => c.method === 'PATCH'), 'nothing was written');
+});
+
+test('prStatus: checks and statuses become passed / failed / running / waiting', async () => {
+  fakeApi((c) => {
+    if (c.path.endsWith('/pulls/9')) return { json: { state: 'open', merged: false, html_url: 'u', head: { sha: 'H' } } };
+    if (c.path.includes('/check-runs')) return { json: { check_runs: [
+      { name: 'a', status: 'completed', conclusion: 'success', html_url: 'x' },
+      { name: 'b', status: 'completed', conclusion: 'failure', html_url: 'x' },
+      { name: 'c', status: 'in_progress', conclusion: null, html_url: 'x' },
+      { name: 'd', status: 'completed', conclusion: 'action_required', html_url: 'x' },
+      { name: 'e', status: 'completed', conclusion: 'skipped', html_url: 'x' },
+    ] } };
+    if (c.path.endsWith('/status')) return { json: { statuses: [{ context: 'conf', state: 'error', description: 'd', target_url: 'y' }] } };
+    if (c.path.endsWith('/issues/9/comments')) return { json: [{ body: 'hello' }, { body: '<!-- app-conformity -->\nlog' }] };
+    return {};
+  });
+  const st = await new GitHub('t').prStatus(9);
+  assert.deepEqual(st.checks.map((c) => `${c.name}:${c.state}`), ['a:success', 'b:failure', 'c:pending', 'd:waiting', 'e:success', 'conf:failure']);
+  assert.equal(st.conformityComment, '<!-- app-conformity -->\nlog');
+  assert.equal(st.state, 'open');
+});
+
+test('prStatus: a merged pull request is "merged", not "closed"', async () => {
+  fakeApi((c) => (c.path.endsWith('/pulls/9') ? { json: { state: 'closed', merged: true, html_url: 'u', head: { sha: 'H' } } } : { json: {} }));
+  assert.equal((await new GitHub('t').prStatus(9)).state, 'merged');
+});

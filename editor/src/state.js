@@ -25,6 +25,7 @@ export const state = {
   deletedCountries: new Set(),// country codes
   baseCommit: null,           // commit of the base branch when the session started
   baseShas: new Map(),        // path -> blob id of the files as they were when they were read
+  pr: null,                   // pull request opened from this work: {number, url, branch, headSha, state}
 };
 
 function emptyShapes() {
@@ -401,6 +402,7 @@ export function snapshotState() {
     deletedNetworks: [...state.deletedNetworks],
     deletedCountries: [...state.deletedCountries],
     current: state.work?.net.id ?? null,
+    pr: state.pr,
   };
 }
 
@@ -413,6 +415,7 @@ export function restoreState(snapshot) {
   state.deletedNetworks = new Set(snapshot.deletedNetworks);
   state.deletedCountries = new Set(snapshot.deletedCountries);
   state.baseShas = new Map(snapshot.baseShas);
+  state.pr = snapshot.pr ?? null;
   state.work = snapshot.current ? state.drafts.get(snapshot.current) ?? null : null;
   return true;
 }

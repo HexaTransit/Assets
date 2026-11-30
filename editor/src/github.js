@@ -141,7 +141,7 @@ export class GitHub {
    * Opens a pull request with `changes` ([{path, text?, bytes?, remove?}]) from
    * the contributor's fork. Reports progress through `onStep(message)`.
    */
-  async submit({ login, branch, title, body, message, changes, onStep, baseShas }) {
+  async submit({ login, branch, title, body, message, changes, onStep, baseShas, existing }) {
     const [owner, name] = CONFIG.repo.split('/');
     if (baseShas) {
       // Whole files are sent: a file that changed on the base branch since it was read would be overwritten.
@@ -168,13 +168,26 @@ export class GitHub {
     if (!fork) throw new GitHubError('Your fork is not ready yet, please try again in a minute.', 504);
     const forkRepo = fork.full_name;
 
-    onStep('Creating a branch…');
     const upstream = await this.api(`/repos/${CONFIG.repo}/git/ref/heads/${CONFIG.baseBranch}`);
     const baseSha = upstream.object.sha;
     const baseCommit = await this.api(`/repos/${CONFIG.repo}/git/commits/${baseSha}`);
-    await this.api(`/repos/${forkRepo}/git/refs`, {
-      method: 'POST', body: { ref: `refs/heads/${branch}`, sha: baseSha },
-    });
+    if (existing) {
+      // The branch is rebuilt from the base branch and the current work: commits that someone else added to it
+      // (maintainers may edit it) would be lost, so refuse in that case.
+      onStep('Updating the branch…');
+      const head = await this.api(`/repos/${forkRepo}/git/ref/heads/${branch}`).catch((e) => {
+        throw new GitHubError(`The branch of the pull request no longer exists (${e.message}). Open a new pull request.`, e.status);
+      });
+      if (existing.headSha && head.object.sha !== existing.headSha) {
+        throw new GitHubError('The branch of the pull request has commits that were not made by this editor. '
+          + 'Update it from GitHub, or open a new pull request.', 409);
+      }
+    } else {
+      onStep('Creating a branch…');
+      await this.api(`/repos/${forkRepo}/git/refs`, {
+        method: 'POST', body: { ref: `refs/heads/${branch}`, sha: baseSha },
+      });
+    }
 
     onStep('Uploading files…');
     const tree = [];
@@ -192,13 +205,47 @@ export class GitHub {
     const commit = await this.api(`/repos/${forkRepo}/git/commits`, {
       method: 'POST', body: { message, tree: newTree.sha, parents: [baseSha] },
     });
-    await this.api(`/repos/${forkRepo}/git/refs/heads/${branch}`, { method: 'PATCH', body: { sha: commit.sha } });
+    await this.api(`/repos/${forkRepo}/git/refs/heads/${branch}`, { method: 'PATCH', body: { sha: commit.sha, force: Boolean(existing) } });
 
+    if (existing) {
+      onStep('Updating the pull request…');
+      const pr = await this.api(`/repos/${owner}/${name}/pulls/${existing.number}`);
+      return { ...pr, headSha: commit.sha };
+    }
     onStep('Opening the pull request…');
-    return this.api(`/repos/${owner}/${name}/pulls`, {
+    const pr = await this.api(`/repos/${owner}/${name}/pulls`, {
       method: 'POST',
       body: { title, body, head: `${login}:${branch}`, base: CONFIG.baseBranch, maintainer_can_modify: true },
     });
+    return { ...pr, headSha: commit.sha };
+  }
+
+  /** State of a pull request and of its checks (check runs and commit statuses), for the Review tab. */
+  async prStatus(number) {
+    const pr = await this.api(`/repos/${CONFIG.repo}/pulls/${number}`);
+    const sha = pr.head.sha;
+    const [runs, statuses, comments] = await Promise.all([
+      this.api(`/repos/${CONFIG.repo}/commits/${sha}/check-runs?per_page=50`).catch(() => ({ check_runs: [] })),
+      this.api(`/repos/${CONFIG.repo}/commits/${sha}/status`).catch(() => ({ statuses: [] })),
+      this.api(`/repos/${CONFIG.repo}/issues/${number}/comments?per_page=100`).catch(() => []),
+    ]);
+    const checks = [
+      ...(runs.check_runs || []).map((r) => ({
+        name: r.name, url: r.html_url,
+        state: r.status !== 'completed' ? 'pending'
+          : r.conclusion === 'action_required' ? 'waiting'
+            : ['success', 'skipped', 'neutral'].includes(r.conclusion) ? 'success' : 'failure',
+      })),
+      ...(statuses.statuses || []).map((x) => ({
+        name: x.context, url: x.target_url, description: x.description,
+        state: x.state === 'success' ? 'success' : x.state === 'pending' ? 'pending' : 'failure',
+      })),
+    ];
+    const comment = (Array.isArray(comments) ? comments : []).find((c) => c.body?.includes('<!-- app-conformity -->'));
+    return {
+      number, url: pr.html_url, head: sha, checks, conformityComment: comment?.body ?? null,
+      state: pr.merged ? 'merged' : pr.state,
+    };
   }
 }
 
