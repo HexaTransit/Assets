@@ -1,0 +1,58 @@
+# Step 1/2 of the Assets <-> app conformity check (step 2:
+# app-conformity-run.yml).
+#
+# This workflow has NO access to secrets, so it is safe to run on pull requests
+# from forks: it only computes the data that the PR would publish (rules.php,
+# lines_picto.php, trafic.php, countries.php) and uploads it as an artifact.
+# Step 2 treats that artifact as plain data, never as code.
+name: App conformity
+
+on:
+  pull_request:
+    branches: ["*"]
+    paths:
+      - "logo/**"
+      - "*.php"
+      - ".github/workflows/app-conformity*.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-conformity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compute:
+    name: Compute published data
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+
+      - name: Compute published data from the PR
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir -p published
+          php rules.php       > published/rules.json
+          php lines_picto.php > published/lines_picto.csv
+          php trafic.php      > published/trafic.json
+          php countries.php   > published/countries.json
+          echo "$PR_NUMBER"   > published/pr-number.txt
+
+      - name: Upload published data
+        uses: actions/upload-artifact@v4
+        with:
+          name: published
+          path: published
+          retention-days: 7
+          if-no-files-found: error
