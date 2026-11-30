@@ -83,6 +83,7 @@ jobs:
         run: cp "$RUNNER_TEMP/published/rules.json" app/test/fixtures/rules.json
 
       - name: Data conformity (parsers of the app)
+        id: conformity
         working-directory: app
         env:
           ASSETS_PUBLISHED_DIR: ${{ runner.temp }}/published
@@ -91,6 +92,7 @@ jobs:
           flutter test test/assets_conformity_test.dart 2>&1 | tee "$RUNNER_TEMP/conformity.log"
 
       - name: App test suite with the PR rules
+        id: suite
         working-directory: app
         env:
           ASSETS_PUBLISHED_DIR: ${{ runner.temp }}/published
@@ -103,7 +105,7 @@ jobs:
       # en lecture seule) : le résumé du job reste disponible.
       - name: Prepare failure report
         id: report
-        if: failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: always() && (steps.conformity.outcome == 'failure' || steps.suite.outcome == 'failure') && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
