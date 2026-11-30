@@ -96,3 +96,6 @@ status of `app-conformity-run.yml`) and the comment of that workflow, which the 
 blocks a contribution. `state.groups` / `state.groupsBase` hold the edited and the original groups; the `lines` key is patched with
 `patchTrafic` (key order and layout kept: changing one line name changes one line of the file). Images referenced by the groups are
 sent with the pull request, and the lines of the groups are what the Shapes tab offers paths for.
+
+The browser tests run in the CI (`.github/workflows/editor-tests.yml`, on every change of `editor/`): Chrome is preinstalled on the runner, and
+the screenshots are kept as an artifact for a week.
