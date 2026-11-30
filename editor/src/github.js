@@ -89,8 +89,10 @@ export class GitHub {
 
   /** Text file of the base branch, or null when it does not exist. */
   async readText(path) {
-    const url = `https://raw.githubusercontent.com/${CONFIG.repo}/${CONFIG.baseBranch}/${path.split('/').map(encodeURIComponent).join('/')}`;
-    const res = await fetch(url, { cache: 'no-cache' });
+    // raw.githubusercontent.com caches files for 5 minutes. A unique query string gets a fresh copy;
+    // do NOT use cache modes or request headers here: they trigger a CORS preflight, which GitHub refuses.
+    const url = `https://raw.githubusercontent.com/${CONFIG.repo}/${CONFIG.baseBranch}/${path.split('/').map(encodeURIComponent).join('/')}?cb=${Date.now()}`;
+    const res = await fetch(url);
     if (res.status === 404) return null;
     if (!res.ok) throw new GitHubError(`Cannot read ${path} (${res.status})`, res.status);
     return res.text();
