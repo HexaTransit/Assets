@@ -55,20 +55,20 @@ export function renderShapesTab(root, ctx) {
       const id = String(f.props.lineId ?? '');
       const known = s.ids.has(id);
       list.append(h('tr', { class: id === selected ? 'edited' : '' },
-        h('td', {}, h('button', { type: 'button', class: 'link', title: 'Edit the path of this line', onclick: () => select(id) }, id || '(no lineId)'),
+        h('td', { class: 'nowrap' }, h('button', { type: 'button', class: 'link mono', title: 'Edit the path of this line', onclick: () => select(id) }, id || '(no lineId)'),
           known ? null : h('span', { class: 'badge bad' }, ' not in trafic.json')),
         h('td', {}, h('input', {
           type: 'text', value: f.props.name ?? '', 'aria-label': 'Name',
           oninput: (e) => { if (e.target.value) f.props.name = e.target.value; else delete f.props.name; edited(f); notify(); },
         })),
         h('td', {}, colorInput(f)),
-        h('td', {}, `${countPoints(f.lines)} pts`),
-        h('td', {}, h('div', { class: 'row-inline' },
-          h('button', { type: 'button', class: 'small', onclick: () => select(id) }, icon('map', 14), 'Edit'),
+        h('td', { class: 'nowrap' }, `${countPoints(f.lines)} pts`),
+        h('td', { class: 'nowrap' }, h('div', { class: 'row-inline' },
+          h('button', { type: 'button', class: 'small', title: 'Edit the path', 'aria-label': 'Edit the path', onclick: () => select(id) }, icon('map', 15)),
           h('button', {
-            type: 'button', class: 'small danger',
+            type: 'button', class: 'small danger', title: 'Delete the path', 'aria-label': 'Delete the path',
             onclick: () => { s.features.splice(s.features.indexOf(f), 1); if (selected === id) selected = null; draw(); notify(); },
-          }, 'Delete')))));
+          }, icon('trash', 15))))));
     }
     const missing = [...s.ids].filter(([id]) => !featureOf(id));
     summary.textContent = `${s.features.length} line path(s); ${missing.length} line(s) of trafic.json without a path.`;

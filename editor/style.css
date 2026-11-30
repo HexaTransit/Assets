@@ -136,7 +136,7 @@ ul.plain li { padding: 4px 0; }
 .tag.added { color: var(--good); background: var(--good-soft); }
 .tag.modified { color: var(--accent); background: var(--accent-soft); }
 .tag.removed { color: var(--bad); background: var(--bad-soft); }
-.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.split { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 @media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
 .map { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; position: sticky; top: 8px; }
 .side { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow: auto; display: grid; gap: 12px; align-content: start; }
@@ -154,3 +154,11 @@ ul.segments li { display: flex; align-items: center; gap: 6px; }
 .actionbar .status strong { color: var(--fg); }
 .panel.busy { opacity: 0.55; pointer-events: none; }
 @media (max-width: 600px) { #app { padding: 0 12px 110px; } .tab { padding: 8px 10px; } }
+
+.nowrap { white-space: nowrap; }
+.table-wrap td { padding: 6px 8px; }
+.table-wrap th { padding: 8px; }
+.table-wrap td input.short { width: 6.4em; }
+.table-wrap td input[type=text] { min-width: 110px; }
+.table-wrap td input.short.mono { min-width: 0; }
+.table-wrap button.small { padding: 4px 7px; }
