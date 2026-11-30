@@ -1,11 +1,10 @@
-# Vérifie qu'une pull request reste lisible par l'appli HexaTransit : les
-# données publiées (rules.php, lines_picto.php, trafic.php, countries.php),
-# calculées sur la PR, sont passées aux vrais analyseurs de l'appli, puis la
-# suite de tests de l'appli est relancée avec les règles de la PR
-# (test/fixtures/rules.json).
+# Checks that a pull request stays readable by the HexaTransit mobile app: the
+# published data (rules.php, lines_picto.php, trafic.php, countries.php),
+# computed from the PR, is fed to the app's real parsers, then the app's test
+# suite is run again with the PR's rules (test/fixtures/rules.json).
 #
-# Secret facultatif : APP_REPO_TOKEN (lecture du dépôt HexaTransit/HexaTransit
-# s'il est privé). Sans lui, github.token est utilisé.
+# Optional secret: APP_REPO_TOKEN (read access to HexaTransit/HexaTransit while
+# that repository is private). Without it, github.token is used.
 name: App conformity
 
 on:
@@ -18,13 +17,12 @@ on:
   workflow_dispatch:
     inputs:
       app_ref:
-        description: "Branche de l'appli à tester"
+        description: "App branch to test against"
         default: dev
 
 permissions:
   contents: read
-  pull-requests: write   # commentaire sur la PR
-  models: read           # GitHub Models (explication de l'échec)
+  pull-requests: write   # failure comment on the PR
 
 concurrency:
   group: app-conformity-${{ github.ref }}
@@ -35,7 +33,7 @@ env:
 
 jobs:
   app-conformity:
-    name: Données ↔ appli
+    name: Data ↔ app conformity
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -77,12 +75,12 @@ jobs:
         working-directory: app
         run: flutter pub get
 
-      # Les tests de l'appli s'appuient sur une copie des règles : on la remplace
-      # par celles de la PR, pour voir si les comportements attendus tiennent.
+      # The app's tests rely on a copy of the rules: replace it with the PR's
+      # rules to check that the expected behaviours still hold.
       - name: Use the PR rules as test fixture
         run: cp "$RUNNER_TEMP/published/rules.json" app/test/fixtures/rules.json
 
-      - name: Data conformity (parsers of the app)
+      - name: Data conformity (app parsers)
         id: conformity
         working-directory: app
         env:
@@ -100,71 +98,27 @@ jobs:
           set -o pipefail
           flutter test 2>&1 | tee "$RUNNER_TEMP/suite.log"
 
-      # Commentaire sur la PR quand un test échoue : explication par un modèle
-      # GitHub Models, sinon extrait brut du journal. Pas pour les forks (token
-      # en lecture seule) : le résumé du job reste disponible.
-      - name: Prepare failure report
-        id: report
-        if: always() && (steps.conformity.outcome == 'failure' || steps.suite.outcome == 'failure') && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          cd assets
-          git fetch --no-tags --depth=200 origin "$BASE_REF" || true
-          {
-            echo "Fin du journal des tests de l'appli :"
-            echo '```'
-            cat "$RUNNER_TEMP/conformity.log" "$RUNNER_TEMP/suite.log" 2>/dev/null | tail -n 120
-            echo '```'
-            echo
-            echo "Diff de la PR (tronqué) :"
-            echo '```diff'
-            git diff "origin/$BASE_REF...HEAD" -- . ':!*.png' ':!*.jpg' ':!*.webp' ':!*.svg' ':!*.geojson' | head -n 400
-            echo '```'
-          } > "$RUNNER_TEMP/prompt.txt"
-          {
-            echo "Tu aides à relire une pull request du dépôt Assets de l'appli mobile HexaTransit."
-            echo "Les données du dépôt (rules.json, lines_picto.csv, trafic.json, countries) sont lues par l'appli ;"
-            echo "un test de l'appli vient d'échouer avec ces données."
-            echo "Réponds en français, en Markdown court : 1) la cause probable de l'échec,"
-            echo "2) le fichier et la ligne concernés d'après le diff, 3) le correctif proposé."
-            echo "Si le diff n'explique pas l'échec, dis-le. Ne fais aucune autre remarque."
-          } > "$RUNNER_TEMP/system.txt"
-
-      - name: Explain the failure (GitHub Models)
-        id: ai
-        if: failure() && steps.report.outcome == 'success'
-        continue-on-error: true
-        uses: actions/ai-inference@v1
-        with:
-          prompt-file: ${{ runner.temp }}/prompt.txt
-          system-prompt-file: ${{ runner.temp }}/system.txt
-          max-tokens: 1200
-
+      # Comment on the PR when an app test fails. Not posted for pull requests
+      # from forks (read-only token): the job summary is still available.
       - name: Comment on the PR
-        if: failure() && steps.report.outcome == 'success'
+        if: always() && (steps.conformity.outcome == 'failure' || steps.suite.outcome == 'failure') && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-          AI_RESPONSE_FILE: ${{ steps.ai.outputs.response-file }}
         run: |
           {
-            echo "### ❌ Conformité Assets ↔ appli"
+            echo "### ❌ Assets ↔ app conformity"
             echo
-            echo "Les données de cette PR font échouer les tests de l'appli (HexaTransit/HexaTransit@$APP_REF)."
+            echo "The data in this PR makes the app's tests fail (HexaTransit/HexaTransit@$APP_REF)."
             echo
-            if [ -n "$AI_RESPONSE_FILE" ] && [ -s "$AI_RESPONSE_FILE" ]; then
-              cat "$AI_RESPONSE_FILE"
-            else
-              echo "<details><summary>Journal des tests</summary>"
-              echo
-              echo '```'
-              cat "$RUNNER_TEMP/conformity.log" "$RUNNER_TEMP/suite.log" 2>/dev/null | tail -n 60
-              echo '```'
-              echo "</details>"
-            fi
+            echo "<details><summary>Test log</summary>"
             echo
-            echo "<sub>Commentaire automatique, mis à jour à chaque push. Journal complet : onglet Actions.</sub>"
+            echo '```'
+            cat "$RUNNER_TEMP/conformity.log" "$RUNNER_TEMP/suite.log" 2>/dev/null | tail -n 60
+            echo '```'
+            echo "</details>"
+            echo
+            echo "<sub>Automatic comment, updated on every push. Full log: Actions tab.</sub>"
           } > "$RUNNER_TEMP/comment.md"
           gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md" --edit-last --create-if-none
 
@@ -172,7 +126,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "### Conformité Assets ↔ appli"
-            echo "- Appli testée : \`HexaTransit/HexaTransit@$APP_REF\`"
-            echo "- Résultat : **${{ job.status }}**"
+            echo "### Assets ↔ app conformity"
+            echo "- App tested: \`HexaTransit/HexaTransit@$APP_REF\`"
+            echo "- Result: **${{ job.status }}**"
           } >> "$GITHUB_STEP_SUMMARY"
