@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.js';
-import { h, clear, debounce } from './dom.js';
+import { h, append, clear, debounce } from './dom.js';
 import { GitHub, finishLogin, getToken, isConfigured, setToken, startLogin } from './github.js';
 import { state, subscribe, indexRepository, collectProblems, computeChanges } from './state.js';
 import { renderNetworkTab } from './tab-network.js';
@@ -17,7 +17,7 @@ const TABS = [
 
 function screen(...children) {
   clear(app);
-  app.append(h('header', { class: 'top' }, h('h1', {}, 'HexaTransit Assets editor'), headerRight()), ...children);
+  append(app, h('header', { class: 'top' }, h('h1', {}, 'HexaTransit Assets editor'), headerRight()), ...children);
 }
 
 function headerRight() {

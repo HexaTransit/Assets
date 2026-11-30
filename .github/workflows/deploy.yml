@@ -43,7 +43,7 @@ jobs:
         run: python .github/scripts/check_rules.py
 
       - name: Test the web editor (editor/)
-        run: node --test editor/tests/editor.test.mjs editor/tests/state.test.mjs
+        run: node --test editor/tests/editor.test.mjs editor/tests/state.test.mjs editor/tests/dom.test.mjs
 
   # En parallèle de `checks` : c'est le job le plus long (téléchargement des GTFS)
   gtfs-check:
