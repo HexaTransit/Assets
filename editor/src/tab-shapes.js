@@ -84,10 +84,10 @@ export function renderShapesTab(root, ctx) {
             oninput: (e) => { if (e.target.value) f.props.name = e.target.value; else delete f.props.name; edited(f); notify(); },
           }),
           h('div', { class: 'idline' }, h('button', { type: 'button', class: 'link mono', title: 'Edit the path of this line', onclick: () => select(id) }, id || '(no lineId)'),
+            h('span', { class: 'muted nowrap' }, `${countPoints(f.lines)} pts`),
             known ? null : h('span', { class: 'badge bad' }, 'not in trafic.json'),
             featureChanged(f) ? h('span', { class: 'pill edited' }, 'edited') : null)),
         h('td', {}, colorInput(f)),
-        h('td', { class: 'nowrap muted' }, `${countPoints(f.lines)} pts`),
         h('td', { class: 'nowrap' }, h('div', { class: 'row-inline' },
           h('button', { type: 'button', class: id === selected ? 'small primary' : 'small', title: 'Edit the path', 'aria-label': 'Edit the path', onclick: () => select(id) }, icon('map', 15)),
           h('button', {
@@ -247,7 +247,7 @@ export function renderShapesTab(root, ctx) {
       h('div', { class: 'list-col' },
         h('div', { class: 'list-head' }, h('div', { class: 'search' }, icon('search'), filter), summary),
         h('div', { class: 'table-wrap scroll' }, h('table', {},
-          h('thead', {}, h('tr', {}, ['Line', 'Colour', 'Size', ''].map((t) => h('th', {}, t)))), list)),
+          h('thead', {}, h('tr', {}, ['Line', 'Colour', ''].map((t) => h('th', {}, t)))), list)),
         missingBox),
       h('aside', { class: 'editor-col' }, editorCard)),
   );
