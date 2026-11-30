@@ -1,0 +1,132 @@
+# Checks that a pull request stays readable by the HexaTransit mobile app: the
+# published data (rules.php, lines_picto.php, trafic.php, countries.php),
+# computed from the PR, is fed to the app's real parsers, then the app's test
+# suite is run again with the PR's rules (test/fixtures/rules.json).
+#
+# Optional secret: APP_REPO_TOKEN (read access to HexaTransit/HexaTransit while
+# that repository is private). Without it, github.token is used.
+name: App conformity
+
+on:
+  pull_request:
+    branches: ["*"]
+    paths:
+      - "logo/**"
+      - "*.php"
+      - ".github/workflows/app-conformity.yml"
+  workflow_dispatch:
+    inputs:
+      app_ref:
+        description: "App branch to test against"
+        default: dev
+
+permissions:
+  contents: read
+  pull-requests: write   # failure comment on the PR
+
+concurrency:
+  group: app-conformity-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_REF: ${{ inputs.app_ref || 'dev' }}
+
+jobs:
+  app-conformity:
+    name: Data ↔ app conformity
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout Assets (PR)
+        uses: actions/checkout@v6
+        with:
+          path: assets
+
+      - name: Checkout app
+        uses: actions/checkout@v6
+        with:
+          repository: HexaTransit/HexaTransit
+          ref: ${{ env.APP_REF }}
+          token: ${{ secrets.APP_REPO_TOKEN || github.token }}
+          path: app
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+
+      - name: Compute published data from the PR
+        run: |
+          mkdir -p "$RUNNER_TEMP/published"
+          cd assets
+          php rules.php       > "$RUNNER_TEMP/published/rules.json"
+          php lines_picto.php > "$RUNNER_TEMP/published/lines_picto.csv"
+          php trafic.php      > "$RUNNER_TEMP/published/trafic.json"
+          php countries.php   > "$RUNNER_TEMP/published/countries.json"
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+
+      - name: Get app dependencies
+        working-directory: app
+        run: flutter pub get
+
+      # The app's tests rely on a copy of the rules: replace it with the PR's
+      # rules to check that the expected behaviours still hold.
+      - name: Use the PR rules as test fixture
+        run: cp "$RUNNER_TEMP/published/rules.json" app/test/fixtures/rules.json
+
+      - name: Data conformity (app parsers)
+        id: conformity
+        working-directory: app
+        env:
+          ASSETS_PUBLISHED_DIR: ${{ runner.temp }}/published
+        run: |
+          set -o pipefail
+          flutter test test/assets_conformity_test.dart 2>&1 | tee "$RUNNER_TEMP/conformity.log"
+
+      - name: App test suite with the PR rules
+        id: suite
+        working-directory: app
+        env:
+          ASSETS_PUBLISHED_DIR: ${{ runner.temp }}/published
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee "$RUNNER_TEMP/suite.log"
+
+      # Comment on the PR when an app test fails. Not posted for pull requests
+      # from forks (read-only token): the job summary is still available.
+      - name: Comment on the PR
+        if: always() && (steps.conformity.outcome == 'failure' || steps.suite.outcome == 'failure') && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          {
+            echo "### ❌ Assets ↔ app conformity"
+            echo
+            echo "The data in this PR makes the app's tests fail (HexaTransit/HexaTransit@$APP_REF)."
+            echo
+            echo "<details><summary>Test log</summary>"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/conformity.log" "$RUNNER_TEMP/suite.log" 2>/dev/null | tail -n 60
+            echo '```'
+            echo "</details>"
+            echo
+            echo "<sub>Automatic comment, updated on every push. Full log: Actions tab.</sub>"
+          } > "$RUNNER_TEMP/comment.md"
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md" --edit-last --create-if-none
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Assets ↔ app conformity"
+            echo "- App tested: \`HexaTransit/HexaTransit@$APP_REF\`"
+            echo "- Result: **${{ job.status }}**"
+          } >> "$GITHUB_STEP_SUMMARY"
