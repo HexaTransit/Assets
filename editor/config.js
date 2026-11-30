@@ -5,7 +5,7 @@ export const CONFIG = {
   baseBranch: 'main',
   // Public client id of the GitHub OAuth App (Settings > Developer settings).
   // Its callback URL must be the address of this page.
-  clientId: '',
+  clientId: 'Ov23liMdOFscVzlMhroa',
   // Address of the Cloudflare Worker in editor/worker/ (exchanges the OAuth code).
   workerUrl: '',
 };

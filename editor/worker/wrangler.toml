@@ -4,6 +4,6 @@ compatibility_date = "2025-01-01"
 
 [vars]
 # Public client id of the GitHub OAuth App.
-GITHUB_CLIENT_ID = ""
+GITHUB_CLIENT_ID = "Ov23liMdOFscVzlMhroa"
 # Origins allowed to use the Worker (the site that serves the editor).
 ALLOWED_ORIGINS = "https://hexatransit.fr"
