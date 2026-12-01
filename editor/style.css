@@ -262,3 +262,24 @@ select.small-select { padding: 3px 6px; font-size: 0.85em; max-width: 9em; }
 .row > input.short, .translations input.short { flex: 0 0 auto; width: 3.4em; }
 .translations { display: grid; gap: 6px; margin: 6px 0; }
 .translations .row { margin: 0; }
+
+/* ---- Rules tab ------------------------------------------------------------------ */
+.rules-sticky { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 4px 0 8px; margin: 0 -2px; }
+.rules-sticky .sample { margin: 6px 0; }
+.rules-nav { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip-nav { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; font-size: 0.85em; border-radius: 999px; background: var(--surface); }
+.chip-nav.zero { color: var(--muted); }
+.rules-count { display: inline-block; min-width: 1.6em; text-align: center; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.8rem; font-weight: 600; line-height: 1.5; }
+.rules-count.zero, .chip-nav.zero .rules-count { background: var(--surface-2); color: var(--muted); }
+.rules-section { scroll-margin-top: 130px; }
+.rules-section > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
+.rules-section > summary::-webkit-details-marker { display: none; }
+.rules-section > summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+.rules-section[open] > summary::before { transform: rotate(90deg); }
+.rules-section > summary h3 { margin: 0; }
+.rules-section > .hint { margin: 8px 0 12px; max-width: 80ch; }
+.rule { align-items: flex-start; }
+.rule-num { flex: none; width: 1.7em; height: 1.7em; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 0.8rem; font-weight: 600; }
+.rule-actions { flex-direction: row; flex-wrap: wrap; align-self: flex-start; }
+.rules-empty { margin: 4px 0 8px; padding: 10px 12px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--muted); font-size: 0.9em; }
+.rules-add { border-style: dashed; color: var(--accent); }

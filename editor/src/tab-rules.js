@@ -4,6 +4,7 @@ import { MARKER_ICONS, MODES } from './validate.js';
 import { logoField, modeSelect, modeChecklist, regexField, defaultLogoName } from './widgets.js';
 
 let sample = ''; // text used to try the patterns
+const collapsed = new Set(); // sections closed by the visitor (kept across redraws)
 
 export function renderRulesTab(root) {
   clear(root);
@@ -16,23 +17,48 @@ export function renderRulesTab(root) {
     oninput: (e) => { sample = e.target.value; refreshers.forEach((r) => r.refresh()); },
   });
   const rx = (opts) => { const f = regexField({ ...opts, getSample: () => sample }); refreshers.push(f); return f; };
-  const touch = () => notify();
+  const sections = []; // { count(), badge, nav, navCount }
+  const updateCounts = () => sections.forEach((x) => {
+    const n = x.count();
+    for (const el of [x.badge, x.nav]) el.classList.toggle('zero', n === 0);
+    x.badge.textContent = String(n);
+    x.navCount.textContent = String(n);
+  });
+  const touch = () => { updateCounts(); notify(); };
 
-  const section = (title, help, body) => h('section', { class: 'card' }, h('h3', {}, title), h('p', { class: 'hint' }, help), body);
+  // A collapsible card: title, number of entries, explanation, body.
+  const section = (id, title, help, count, body) => {
+    const badge = h('span', { class: 'rules-count', title: 'Entries in this section' });
+    const details = h('details', { class: 'card rules-section', id: `rules-${id}`, open: !collapsed.has(id) },
+      h('summary', {}, h('h3', {}, title), badge),
+      h('p', { class: 'hint' }, help),
+      body);
+    details.addEventListener('toggle', () => { if (details.open) collapsed.delete(id); else collapsed.add(id); });
+    const navCount = h('span', { class: 'rules-count' });
+    const nav = h('button', {
+      type: 'button', class: 'chip-nav',
+      onclick: () => { details.open = true; details.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+    }, title, navCount);
+    sections.push({ count, badge, nav, navCount });
+    return details;
+  };
 
-  // A list editor: `fields(item, redraw)` builds the inputs of one item.
-  const listEditor = (key, blank, fields) => {
+  // A list editor: `fields(item, i)` builds the inputs of one item.
+  const listEditor = (key, blank, fields, { addLabel = 'Add a rule', empty = 'Nothing yet.' } = {}) => {
     const box = h('div');
+    const swap = (i, j) => { const l = rules[key]; [l[i], l[j]] = [l[j], l[i]]; draw(); touch(); };
     const draw = () => {
       clear(box);
-      (rules[key] ||= []).forEach((item, i) => box.append(h('div', { class: 'rule' },
+      const list = (rules[key] ||= []);
+      if (!list.length) box.append(h('p', { class: 'rules-empty' }, empty));
+      list.forEach((item, i) => box.append(h('div', { class: 'rule' },
+        h('span', { class: 'rule-num', title: 'Position (the first match wins where the order matters)' }, String(i + 1)),
         h('div', { class: 'rule-fields' }, fields(item, i)),
         h('div', { class: 'rule-actions' },
-          h('button', { type: 'button', class: 'small', disabled: i === 0, 'aria-label': 'Move up', onclick: () => { [rules[key][i - 1], rules[key][i]] = [rules[key][i], rules[key][i - 1]]; draw(); touch(); } }, '↑'),
-          h('button', { type: 'button', class: 'small', disabled: i === rules[key].length - 1, 'aria-label': 'Move down', onclick: () => { [rules[key][i + 1], rules[key][i]] = [rules[key][i], rules[key][i + 1]]; draw(); touch(); } }, '↓'),
-          h('button', { type: 'button', class: 'small danger', onclick: () => { rules[key].splice(i, 1); draw(); touch(); } }, 'Delete'))
-      )));
-      box.append(h('button', { type: 'button', onclick: () => { rules[key].push(blank()); draw(); touch(); } }, 'Add'));
+          h('button', { type: 'button', class: 'small', disabled: i === 0, title: 'Move up', 'aria-label': 'Move up', onclick: () => swap(i, i - 1) }, '↑'),
+          h('button', { type: 'button', class: 'small', disabled: i === list.length - 1, title: 'Move down', 'aria-label': 'Move down', onclick: () => swap(i, i + 1) }, '↓'),
+          h('button', { type: 'button', class: 'small danger', title: 'Delete this rule', onclick: () => { list.splice(i, 1); draw(); touch(); } }, 'Delete')))));
+      box.append(h('button', { type: 'button', class: 'rules-add', onclick: () => { list.push(blank()); draw(); touch(); } }, `+ ${addLabel}`));
     };
     draw();
     return box;
@@ -45,7 +71,7 @@ export function renderRulesTab(root) {
     h('label', {}, 'Trip name matches', rx({ value: it.match, onChange: (v) => { it.match = v; touch(); } })),
     h('label', {}, 'Set mode to', modeSelect(it.mode, (v) => { it.mode = v; touch(); })),
     h('label', {}, 'Only if the feed says', modeChecklist(it.fromModes, setModes(it, 'fromModes'))),
-  ]);
+  ], { addLabel: 'Add a mode fix', empty: 'No mode fix: the modes of the feed are kept as they are.' });
 
   const brands = listEditor('brands', () => ({ match: '', name: '' }), (it) => [
     h('label', {}, 'Trip name matches', rx({ value: it.match, onChange: (v) => { it.match = v; touch(); } })),
@@ -56,12 +82,15 @@ export function renderRulesTab(root) {
       suggest: (ext) => defaultLogoName('brands', it.name, ext),
     })),
     h('label', {}, 'Only for modes', modeChecklist(it.modes, setModes(it, 'modes'))),
-  ]);
+  ], { addLabel: 'Add a brand', empty: 'No brand: every route is one line, named after the feed.' });
 
   const modeLogosBox = h('div');
   const drawModeLogos = () => {
     clear(modeLogosBox);
-    Object.entries(rules.modeLogos ||= {}).forEach(([mode, logo]) => modeLogosBox.append(h('div', { class: 'rule' },
+    const entries = Object.entries(rules.modeLogos ||= {});
+    if (!entries.length) modeLogosBox.append(h('p', { class: 'rules-empty' }, 'No fallback logo.'));
+    entries.forEach(([mode, logo], i) => modeLogosBox.append(h('div', { class: 'rule' },
+      h('span', { class: 'rule-num' }, String(i + 1)),
       h('div', { class: 'rule-fields' },
         h('label', {}, 'Mode', modeSelect(mode, (m) => {
           if (m === mode || m in rules.modeLogos) return;
@@ -75,13 +104,14 @@ export function renderRulesTab(root) {
           suggest: (ext) => defaultLogoName('brands', mode.toLowerCase(), ext),
         }))),
       h('div', { class: 'rule-actions' }, h('button', { type: 'button', class: 'small danger', onclick: () => { delete rules.modeLogos[mode]; drawModeLogos(); touch(); } }, 'Delete')))));
+    const full = MODES.every((m) => m in rules.modeLogos);
     modeLogosBox.append(h('button', {
-      type: 'button',
+      type: 'button', class: 'rules-add', disabled: full, title: full ? 'Every mode already has a logo' : '',
       onclick: () => {
         const free = MODES.find((m) => !(m in rules.modeLogos));
         if (free) { rules.modeLogos[free] = ''; drawModeLogos(); touch(); }
       },
-    }, 'Add'));
+    }, '+ Add a logo'));
   };
   drawModeLogos();
 
@@ -114,19 +144,27 @@ export function renderRulesTab(root) {
       s.value = it.icon; s.addEventListener('change', () => { it.icon = s.value; touch(); }); return s;
     })()),
     h('label', {}, 'Only for modes', modeChecklist(it.modes, setModes(it, 'modes'))),
-  ]);
+  ], { addLabel: 'Add a marker icon', empty: 'No marker icon: the app picks the icon from the mode.' });
+
+  const count = (key) => () => (rules[key] || []).length;
+  const secs = [
+    section('modeFixes', 'Mode fixes', 'The feed publishes the wrong mode (e.g. a TGV published as a regional train): give the trip name and the right mode. “Only if the feed says” restricts the fix to trips published with those modes; empty = any mode.', count('modeFixes'), modeFixes),
+    section('brands', 'Brands', 'Commercial brands sharing one route (TGV INOUI, OUIGO…) become their own line, with their own pill and filter in the app. The first match wins: put the most specific first (use ↑ ↓). Without a logo, the brand name is shown as a pill. “Only for modes” limits the brand to those modes; empty = all.', count('brands'), brands),
+    section('modeLogos', 'Logos by mode', 'Fallback logo of the routes that match no brand (e.g. the routes of a station), one per mode.', () => Object.keys(rules.modeLogos || {}).length, modeLogosBox),
+    section('markerIcons', 'Marker icons', 'Map marker icon of a stop served by some lines (pattern on the line name, optional modes), and optionally what the network calls them (“RER”): the app then shows “RER B” instead of the generic mode.', count('markerIcons'), markers),
+    section('missionCode', 'Mission code', 'Pattern of the mission codes some feeds publish as destination (RER-like, e.g. “NORA”): the app shows them as a code next to the real destination. Case-sensitive, unlike the other patterns. Leave empty if the feed has none.', () => (rules.missionCode ? 1 : 0), mission),
+    section('trainCategories', 'Train categories', 'Categories of long-distance trains published as “<category> <number>” (comma-separated, 1 to 5 letters, e.g. ICE, RJX): “RE 123” is then a train number, not a line. Completes the list shared by all feeds (rules_global.json): only add what is missing there.', count('trainCategories'), categories),
+    section('copiedLines', 'Copied lines', 'Line names under which this feed republishes trains that another feed already provides (comma-separated, e.g. TER): the app hides these copies when the original train is shown.', count('copiedLines'), copied),
+  ];
+  updateCounts();
 
   root.append(
     h('h2', {}, `Rules of ${state.net.id}`),
-    h('p', { class: 'hint' }, 'The app knows no network: what is specific to a feed lives here, in rules.json. Every section is optional: leave it empty if the feed needs nothing. Patterns are regular expressions (case-insensitive), tried against the trip name, e.g. “^OUIGO\b” matches “OUIGO 7801”. ',
+    h('p', { class: 'hint' }, 'The app knows no network: what is specific to a feed lives here, in rules.json. Every section is optional: leave it empty if the feed needs nothing. Patterns are regular expressions (case-insensitive), tried against the trip name, e.g. “^OUIGO\\b” matches “OUIGO 7801”. ',
       h('a', { href: 'https://github.com/HexaTransit/Assets#network-rules', target: '_blank', rel: 'noopener' }, 'Reference')),
-    h('label', { class: 'card sample' }, 'Try a trip name against every pattern: ', sampleInput),
-    section('Mode fixes', 'The feed publishes the wrong mode (e.g. a TGV published as a regional train): give the trip name and the right mode. “Only if the feed says” restricts the fix to trips published with those modes; empty = any mode.', modeFixes),
-    section('Brands', 'Commercial brands sharing one route (TGV INOUI, OUIGO…) become their own line, with their own pill and filter in the app. The first match wins: put the most specific first (use ↑ ↓). Without a logo, the brand name is shown as a pill. “Only for modes” limits the brand to those modes; empty = all.', brands),
-    section('Logos by mode', 'Fallback logo of the routes that match no brand (e.g. the routes of a station), one per mode.', modeLogosBox),
-    section('Mission code', 'Pattern of the mission codes some feeds publish as destination (RER-like, e.g. “NORA”): the app shows them as a code next to the real destination. Case-sensitive, unlike the other patterns. Leave empty if the feed has none.', mission),
-    section('Train categories', 'Categories of long-distance trains published as “<category> <number>” (comma-separated, 1 to 5 letters, e.g. ICE, RJX): “RE 123” is then a train number, not a line. Completes the list shared by all feeds (rules_global.json): only add what is missing there.', categories),
-    section('Copied lines', 'Line names under which this feed republishes trains that another feed already provides (comma-separated, e.g. TER): the app hides these copies when the original train is shown.', copied),
-    section('Marker icons', 'Map marker icon of a stop served by some lines (pattern on the line name, optional modes), and optionally what the network calls them (“RER”): the app then shows “RER B” instead of the generic mode.', markers),
+    h('div', { class: 'rules-sticky' },
+      h('label', { class: 'card sample' }, 'Try a trip name against every pattern: ', sampleInput),
+      h('nav', { class: 'rules-nav', 'aria-label': 'Sections' }, sections.map((x) => x.nav))),
+    ...secs,
   );
 }
