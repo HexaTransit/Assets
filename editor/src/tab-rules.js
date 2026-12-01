@@ -55,6 +55,10 @@ export function renderRulesTab(root) {
       onChange: (v) => { if (v) it.logo = v; else delete it.logo; touch(); },
       suggest: (ext) => defaultLogoName('brands', it.name, ext),
     })),
+    h('label', {}, 'Name of these lines (optional)', h('input', {
+      type: 'text', value: it.name || '', placeholder: 'RER', 'aria-label': 'Name',
+      oninput: (e) => { const v = e.target.value.trim(); if (v) it.name = v; else delete it.name; touch(); },
+    })),
     h('label', {}, 'Only for modes', modeChecklist(it.modes, setModes(it, 'modes'))),
   ]);
 

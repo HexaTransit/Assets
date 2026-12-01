@@ -213,7 +213,7 @@ back to its generic behaviour. All fields are optional:
 | `modeLogos` | Logo of the routes without a brand (no name, e.g. the routes of a station), by mode: `{"HIGHSPEED_RAIL": "brands/tgv.png"}`. |
 | `missionCode` | Pattern of the mission codes published as destination (`"^[A-Z][A-Z0-9]{3}$"` for the RER): shown as a code next to the real destination. |
 | `copiedLines` | Line names under which the feed republishes trains of another feed (`["TER"]`): the app hides these copies when the original train is shown. |
-| `markerIcons` | Map marker icon of a stop served by some lines: `{"lines", "modes"?, "icon"}`, where `lines` matches the line name and `icon` is one of `bus`, `tram`, `metro`, `rer`, `train`, `ferry`, `cable`. |
+| `markerIcons` | Map marker icon of a stop served by some lines: `{"lines", "modes"?, "icon", "name"?}`, where `lines` matches the line name and `icon` is one of `bus`, `tram`, `metro`, `rer`, `train`, `ferry`, `cable`. `name` is what the network calls this kind of line (`"RER"`): the app shows it in front of the line name (« RER B ») instead of the generic mode (« Suburban train »). |
 
 Patterns are regular expressions, case-insensitive except `missionCode`
 (« NORA » is a code, « Orly » a destination). Example

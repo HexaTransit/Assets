@@ -94,6 +94,7 @@ export function validateRules(rules, networkDir, hasFile) {
     const r = compileRegex(m.lines);
     if (r.error) errors.push(`${w}.lines: ${r.error}`);
     checkModes(errors, `${w}.modes`, m.modes);
+    if (m.name !== undefined && (typeof m.name !== 'string' || !m.name.trim())) errors.push(`${w}.name: name expected ("RER")`);
     if (!MARKER_ICONS.includes(m.icon)) errors.push(`${w}.icon: unknown icon "${m.icon}" (${MARKER_ICONS.join(', ')})`);
   });
   return errors;

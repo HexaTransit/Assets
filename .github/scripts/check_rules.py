@@ -118,6 +118,9 @@ def check_file(path, network_dir):
         where = f'{path}: markerIcons[{i}]'
         check_regex(errors, f'{where}.lines', marker.get('lines'))
         check_modes(errors, f'{where}.modes', marker.get('modes'))
+        name = marker.get('name')
+        if name is not None and (not isinstance(name, str) or not name.strip()):
+            errors.append(f'{where}.name: nom attendu (« RER »)')
         if marker.get('icon') not in MARKER_ICONS:
             errors.append(f'{where}.icon: icône inconnue « {marker.get("icon")} » '
                           f'({", ".join(sorted(MARKER_ICONS))})')

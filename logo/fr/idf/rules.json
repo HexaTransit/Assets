@@ -2,6 +2,6 @@
   "missionCode": "^[A-Z][A-Z0-9]{3}$",
   "copiedLines": ["TER"],
   "markerIcons": [
-    {"lines": "^[A-E]$", "modes": ["REGIONAL_RAIL", "SUBURBAN"], "icon": "rer"}
+    {"lines": "^[A-E]$", "modes": ["REGIONAL_RAIL", "SUBURBAN"], "icon": "rer", "name": "RER"}
   ]
 }
