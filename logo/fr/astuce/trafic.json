@@ -7,17 +7,19 @@
   "lines": [
     [
       {
-        "transportLogo": "assets/icons/transportMode/metro_white.png"
+        "transportLogo": "assets/icons/transportMode/tram_white.png",
+        "title": "Métro"
       },
       {
         "lineId": "TCAR:90",
         "lineName": "Métro",
-        "lineLogo": "metro/M.png"
+        "lineLogo": "tram/M.png"
       }
     ],
     [
       {
-        "transportLogo": "assets/icons/transportMode/ferry_white.png"
+        "transportLogo": "assets/icons/transportMode/ferry_white.png",
+        "title": "Calypso"
       },
       {
         "lineId": "TCAR:99",
@@ -27,7 +29,12 @@
     ],
     [
       {
-        "transportLogo": "assets/icons/transportMode/bus_white.png"
+        "transportLogo": "assets/icons/transportMode/bus_white.png",
+        "title": {
+          "en": "TEOR lines",
+          "fr": "Lignes TEOR",
+          "de": "TEOR-Linien"
+        }
       },
       {
         "lineId": "TCAR:91",
@@ -57,7 +64,12 @@
     ],
     [
       {
-        "transportLogo": "assets/icons/transportMode/bus_white.png"
+        "transportLogo": "assets/icons/transportMode/bus_white.png",
+        "title": {
+          "en": "FAST lines",
+          "fr": "Lignes FAST",
+          "de": "FAST-Linien"
+        }
       },
       {
         "lineId": "TCAR:01",
@@ -107,7 +119,8 @@
     ],
     [
       {
-        "transportLogo": "assets/icons/transportMode/bus_white.png"
+        "transportLogo": "assets/icons/transportMode/bus_white.png",
+        "title": "Noctambus"
       },
       {
         "lineId": "TCAR:98",
@@ -117,7 +130,12 @@
     ],
     [
       {
-        "transportLogo": "assets/icons/transportMode/bus_white.png"
+        "transportLogo": "assets/icons/transportMode/bus_white.png",
+        "title": {
+          "en": "Rouen area lines",
+          "fr": "Lignes du secteur de Rouen",
+          "de": "Linien im Raum Rouen"
+        }
       },
       {
         "lineId": "TCAR:10",
@@ -227,7 +245,12 @@
     ],
     [
       {
-        "transportLogo": "assets/icons/transportMode/bus_white.png"
+        "transportLogo": "assets/icons/transportMode/bus_white.png",
+        "title": {
+          "en": "Elbeuf area lines",
+          "fr": "Lignes du secteur d'Elbeuf",
+          "de": "Linien im Raum Elbeuf"
+        }
       },
       {
         "lineId": "TAE:A",
@@ -272,7 +295,12 @@
     ],
     [
       {
-        "transportLogo": "assets/icons/transportMode/bus_white.png"
+        "transportLogo": "assets/icons/transportMode/bus_white.png",
+        "title": {
+          "en": "On-demand transport",
+          "fr": "Transports à la demande",
+          "de": "Bedarfsverkehr"
+        }
       },
       {
         "lineId": "TCAR:60",
@@ -312,12 +340,22 @@
       {
         "lineId": "TCAR:51",
         "lineName": "Filo'r sans résa Zone 1",
-        "lineLogo": "bus/51.png"
+        "lineLogo": "bus/Filo_r_sans_resa_Zone_1.png"
       }
     ],
     [
       {
-        "transportLogo": "assets/icons/transportMode/bus_white.png"
+        "transportLogo": "assets/icons/transportMode/bus_white.png",
+        "title": {
+          "en": "Elbeuf area school lines",
+          "fr": "Lignes scolaires du secteur d'Elbeuf",
+          "de": "Schulbuslinien im Raum Elbeuf"
+        }
+      },
+      {
+        "lineId": "TAE:100",
+        "lineName": "Scolaire 100",
+        "lineLogo": "bus/100.png"
       },
       {
         "lineId": "TAE:101",
@@ -352,7 +390,12 @@
     ],
     [
       {
-        "transportLogo": "assets/icons/transportMode/bus_white.png"
+        "transportLogo": "assets/icons/transportMode/bus_white.png",
+        "title": {
+          "en": "Seine-Austreberthe area school lines",
+          "fr": "Lignes scolaires du secteur Seine-Austreberthe",
+          "de": "Schulbuslinien im Raum Seine-Austreberthe"
+        }
       },
       {
         "lineId": "TCAR:201",
@@ -462,7 +505,12 @@
     ],
     [
       {
-        "transportLogo": "assets/icons/transportMode/bus_white.png"
+        "transportLogo": "assets/icons/transportMode/bus_white.png",
+        "title": {
+          "en": "Rouen area school lines",
+          "fr": "Lignes scolaires du secteur de Rouen",
+          "de": "Schulbuslinien im Raum Rouen"
+        }
       },
       {
         "lineId": "TCAR:300",

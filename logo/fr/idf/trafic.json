@@ -8,7 +8,12 @@
     "lines": [
         [
             {
-                "transportLogo": "assets/icons/transportMode/rer_white.png"
+                "transportLogo": "assets/icons/transportMode/rer_white.png",
+                "title": {
+                    "en": "RER lines",
+                    "fr": "Lignes du RER",
+                    "de": "RER-Linien"
+                }
             },
             {
                 "lineId": "IDFM:C01742",
@@ -38,7 +43,12 @@
         ],
         [
             {
-                "transportLogo": "assets/icons/transportMode/metro_white.png"
+                "transportLogo": "assets/icons/transportMode/metro_white.png",
+                "title": {
+                    "en": "Metro lines",
+                    "fr": "Lignes de métro",
+                    "de": "U-Bahn Linien"
+                }
             },
             {
                 "lineId": "IDFM:C01371",
@@ -147,7 +157,12 @@
         ],
         [
             {
-                "transportLogo": "assets/icons/transportMode/tram_white.png"
+                "transportLogo": "assets/icons/transportMode/tram_white.png",
+                "title": {
+                    "en": "Tram lines",
+                    "fr": "Lignes de tramway",
+                    "de": "Straßenbahnlinien"
+                }
             },
             {
                 "lineId": "IDFM:C01389",
@@ -242,7 +257,12 @@
         ],
         [
             {
-                "transportLogo": "assets/icons/transportMode/train_white.png"
+                "transportLogo": "assets/icons/transportMode/train_white.png",
+                "title": {
+                    "en": "Suburban lines",
+                    "fr": "Lignes Transilien",
+                    "de": "Vorortlinien"
+                }
             },
             {
                 "lineId": "IDFM:C01737",
@@ -292,7 +312,12 @@
         ],
         [
             {
-                "transportLogo": "assets/icons/transportMode/cable_white.png"
+                "transportLogo": "assets/icons/transportMode/cable_white.png",
+                "title": {
+                    "en": "Gondola",
+                    "fr": "Câble",
+                    "de": "Seilbahn"
+                }
             },
             {
                 "lineId": "IDFM:C02666",
@@ -303,7 +328,12 @@
         ],
         [
             {
-                "transportLogo": "assets/icons/transportMode/bus_white.png"
+                "transportLogo": "assets/icons/transportMode/bus_white.png",
+                "title": {
+                    "en": "Bus rapid transit and Noctilien lines",
+                    "fr": "Lignes à haut niveau de service et Noctilien",
+                    "de": "Schnellbus- und Noctilien-Linien"
+                }
             },
             {
                 "lineId": "IDFM:C01071",
@@ -318,6 +348,16 @@
                     "color": "82c8e6",
                     "textColor": "000000"
                 }
+            },
+            {
+                "lineId": "IDFM:C00859",
+                "lineName": "Tzen1",
+                "lineLogo": "bus/Tzen1.png"
+            },
+            {
+                "lineId": "IDFM:C02636",
+                "lineName": "Tzen4",
+                "lineLogo": "bus/Tzen4.png"
             },
             {
                 "lineId": "IDFM:C01413",

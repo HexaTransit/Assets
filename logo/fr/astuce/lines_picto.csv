@@ -1,10 +1,10 @@
 agency_id;line_id;lineName;logoPath;type;isPriority;darkMode
-fr-astuce;TCAR:90;M;metro/M.png;SUBWAY;0;0
-fr-astuce;TCAR:91;T1;bus/T1.png;BUS;0;0
-fr-astuce;TCAR:92;T2;bus/T2.png;BUS;0;0
-fr-astuce;TCAR:93;T3;bus/T3.png;BUS;0;0
-fr-astuce;TCAR:94;T4;bus/T4.png;BUS;0;0
-fr-astuce;TCAR:95;T5;bus/T5.png;BUS;0;0
+fr-astuce;TCAR:90;M;tram/M.png;TRAM;0;0
+fr-astuce;TCAR:91;T1;bus/T1.png;BUS;1;0
+fr-astuce;TCAR:92;T2;bus/T2.png;BUS;1;0
+fr-astuce;TCAR:93;T3;bus/T3.png;BUS;1;0
+fr-astuce;TCAR:94;T4;bus/T4.png;BUS;1;0
+fr-astuce;TCAR:95;T5;bus/T5.png;BUS;1;0
 fr-astuce;TCAR:99;Calypso;ferry/Calypso.png;FERRY;0;0
 fr-astuce;TCAR:01;F1;bus/F1.png;BUS;1;0
 fr-astuce;TCAR:02;F2;bus/F2.png;BUS;1;0
