@@ -55,10 +55,6 @@ export function renderRulesTab(root) {
       onChange: (v) => { if (v) it.logo = v; else delete it.logo; touch(); },
       suggest: (ext) => defaultLogoName('brands', it.name, ext),
     })),
-    h('label', {}, 'Name of these lines (optional)', h('input', {
-      type: 'text', value: it.name || '', placeholder: 'RER', 'aria-label': 'Name',
-      oninput: (e) => { const v = e.target.value.trim(); if (v) it.name = v; else delete it.name; touch(); },
-    })),
     h('label', {}, 'Only for modes', modeChecklist(it.modes, setModes(it, 'modes'))),
   ]);
 
@@ -108,6 +104,11 @@ export function renderRulesTab(root) {
 
   const markers = listEditor('markerIcons', () => ({ lines: '', icon: 'bus' }), (it) => [
     h('label', {}, 'Line name matches', rx({ value: it.lines, onChange: (v) => { it.lines = v; touch(); } })),
+    h('label', {}, 'Name of these lines (optional)', h('input', {
+      type: 'text', value: it.name || '', placeholder: 'RER', 'aria-label': 'Name of these lines',
+      title: 'What the network calls this kind of line: shown before the line name (“RER B”) instead of the generic mode',
+      oninput: (e) => { const v = e.target.value.trim(); if (v) it.name = v; else delete it.name; touch(); },
+    })),
     h('label', {}, 'Map icon', (() => {
       const s = h('select', { 'aria-label': 'Icon' }, MARKER_ICONS.map((i) => h('option', { value: i }, i)));
       s.value = it.icon; s.addEventListener('change', () => { it.icon = s.value; touch(); }); return s;
@@ -117,15 +118,15 @@ export function renderRulesTab(root) {
 
   root.append(
     h('h2', {}, `Rules of ${state.net.id}`),
-    h('p', { class: 'hint' }, 'The app knows no network: what is specific to a feed lives here. Patterns are regular expressions (case-insensitive). ',
+    h('p', { class: 'hint' }, 'The app knows no network: what is specific to a feed lives here, in rules.json. Every section is optional: leave it empty if the feed needs nothing. Patterns are regular expressions (case-insensitive), tried against the trip name, e.g. “^OUIGO\b” matches “OUIGO 7801”. ',
       h('a', { href: 'https://github.com/HexaTransit/Assets#network-rules', target: '_blank', rel: 'noopener' }, 'Reference')),
     h('label', { class: 'card sample' }, 'Try a trip name against every pattern: ', sampleInput),
-    section('Mode fixes', 'The feed publishes the wrong mode: correct it from the trip name.', modeFixes),
-    section('Brands', 'Commercial brands sharing one route become their own line. The first match wins: put the most specific first (use ↑ ↓).', brands),
-    section('Logos by mode', 'Logo of the routes without a brand name, per mode.', modeLogosBox),
-    section('Mission code', 'Pattern of mission codes published as destination (RER-like). Case-sensitive.', mission),
-    section('Train categories', 'Categories of long-distance trains published as "<category> <number>" (comma-separated). Completes the list shared by all feeds.', categories),
-    section('Copied lines', 'Line names under which the feed republishes trains of another feed (comma-separated).', copied),
-    section('Marker icons', 'Map marker icon of a stop served by some lines.', markers),
+    section('Mode fixes', 'The feed publishes the wrong mode (e.g. a TGV published as a regional train): give the trip name and the right mode. “Only if the feed says” restricts the fix to trips published with those modes; empty = any mode.', modeFixes),
+    section('Brands', 'Commercial brands sharing one route (TGV INOUI, OUIGO…) become their own line, with their own pill and filter in the app. The first match wins: put the most specific first (use ↑ ↓). Without a logo, the brand name is shown as a pill. “Only for modes” limits the brand to those modes; empty = all.', brands),
+    section('Logos by mode', 'Fallback logo of the routes that match no brand (e.g. the routes of a station), one per mode.', modeLogosBox),
+    section('Mission code', 'Pattern of the mission codes some feeds publish as destination (RER-like, e.g. “NORA”): the app shows them as a code next to the real destination. Case-sensitive, unlike the other patterns. Leave empty if the feed has none.', mission),
+    section('Train categories', 'Categories of long-distance trains published as “<category> <number>” (comma-separated, 1 to 5 letters, e.g. ICE, RJX): “RE 123” is then a train number, not a line. Completes the list shared by all feeds (rules_global.json): only add what is missing there.', categories),
+    section('Copied lines', 'Line names under which this feed republishes trains that another feed already provides (comma-separated, e.g. TER): the app hides these copies when the original train is shown.', copied),
+    section('Marker icons', 'Map marker icon of a stop served by some lines (pattern on the line name, optional modes), and optionally what the network calls them (“RER”): the app then shows “RER B” instead of the generic mode.', markers),
   );
 }

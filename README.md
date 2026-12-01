@@ -247,7 +247,12 @@ and opens the pull request for you. The usual checks (including the app conformi
 
 - Lines: edit the table, upload a logo (png, jpg or webp); *Find lines from a stop* lists the `route_id`s of
   the network's feeds from Transitous, so you do not type them by hand.
-- Rules: one form per field of `rules.json`, with a box to try a trip name against every pattern.
+- Tabs: **Browse** (pick or create a network or country, feeds, network identity), **Lines** (`lines_picto.csv`), **Rules**
+  (`rules.json`), **Alerts** (`trafic.json`), **Shapes** (line paths) and **Review & submit** (pull request). Lines, Rules,
+  Alerts and Shapes need a network picked in Browse; hover a column header or a field for its meaning.
+- Rules: one section per field of `rules.json` (`modeFixes`, `brands`, `modeLogos`, `missionCode`, `trainCategories`,
+  `copiedLines`, `markerIcons` with its optional `name`), each with its explanation (see *Network rules* above), and a box to
+  try a trip name against every pattern (each pattern shows ✓ matches / · no match / ✗ invalid as you type).
 - Rows you do not edit are written back unchanged, so the pull request only shows your changes.
 - Alerts: the line groups of `trafic.json` (what the service alerts screen lists): groups with their mode icon, title (with
   translations) and logo; lines with id, name, logo image or colour badge, dark logo, disabled; move, reorder, delete, add the

@@ -52,7 +52,9 @@ export function renderLinesTab(root) {
       'a logo is a png, jpg or webp image (any size, it is shrunk at deployment). Rows you do not edit are left untouched.'),
     finder(add),
     h('div', { class: 'table-wrap' }, h('table', {},
-      h('thead', {}, h('tr', {}, ['line_id', 'Name', 'Logo', 'Type', 'Priority', 'Dark', ''].map((t) => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, [['line_id', 'route_id of the Transitous GTFS feed (column line_id)'], ['Name', 'Line name shown by the app (column lineName)'],
+        ['Logo', 'Logo of the line, relative to the network folder (column logoPath)'], ['Type', 'Mode of the line (column type)'],
+        ['Priority', 'Column isPriority (1 = checked)'], ['Dark', 'Column darkMode (1 = checked)'], ['', '']].map(([t, tip]) => h('th', { title: tip }, t)))),
       tbody)),
     h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => add() }, 'Add a line'), count),
   );
