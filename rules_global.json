@@ -1,0 +1,27 @@
+{
+  "trainCategories": [
+    "EC",
+    "EN",
+    "ES",
+    "EST",
+    "FA",
+    "FB",
+    "FR",
+    "IC",
+    "ICE",
+    "ICN",
+    "IR",
+    "NJ",
+    "RJ",
+    "RJX",
+    "TGV",
+    "THA",
+    "WB",
+    "FLX",
+    "EIC",
+    "EIP",
+    "SC",
+    "ALS",
+    "AVE"
+  ]
+}

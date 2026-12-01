@@ -76,10 +76,10 @@ function gtfs_rt_text(string $buf, ?string $language): ?string
 
 /**
  * Alertes d'un flux GTFS-RT :
- * [['id', 'routes' => [route_id…], 'effect', 'severityLevel', 'header',
+ * [['id', 'routes' => [route_id…], 'cause', 'effect', 'severityLevel', 'header',
  *   'description', 'url', 'periods' => [[début, fin]…]], …]
- * Les champs absents valent null (effect : 8 = UNKNOWN_EFFECT, sa valeur
- * par défaut dans la spécification).
+ * Les champs absents valent null (effect : 8 = UNKNOWN_EFFECT et cause : 1 =
+ * UNKNOWN_CAUSE, leurs valeurs par défaut dans la spécification).
  */
 function gtfs_rt_alerts(string $feed, ?string $language = null): array
 {
@@ -99,6 +99,7 @@ function gtfs_rt_alerts(string $feed, ?string $language = null): array
         $alert = [
             'id' => $id,
             'routes' => [],
+            'cause' => 1,
             'effect' => 8,
             'severityLevel' => null,
             'header' => null,
@@ -121,6 +122,9 @@ function gtfs_rt_alerts(string $feed, ?string $language = null): array
                     foreach (pb_fields($v) as [$h, $r]) {
                         if ($h === 2 && $r !== '') $alert['routes'][] = $r;
                     }
+                    break;
+                case 6:
+                    $alert['cause'] = $v;
                     break;
                 case 7:
                     $alert['effect'] = $v;

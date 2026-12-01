@@ -129,6 +129,10 @@ function alerts_build(string $networkId, string $feed, array $wanted, ?string $l
         if ($a['severityLevel'] === 3) $severity = 'normal';
 
         $item = ['id' => $group['id'], 'severity' => $severity, 'lines' => array_keys($group['lines'])];
+        // Valeurs GTFS-RT (effect : 1 NO_SERVICE… ; cause : 9 MAINTENANCE, 10 CONSTRUCTION…),
+        // pour que l'appli classe l'alerte sans lire son texte, dans n'importe quelle langue
+        if ($effect !== 8) $item['effect'] = $effect;
+        if ($a['cause'] !== 1) $item['cause'] = $a['cause'];
         if ($a['header'] !== null) $item['summary'] = $a['header'];
         $text = $a['description'];
         if ($text !== null && $text !== '') {

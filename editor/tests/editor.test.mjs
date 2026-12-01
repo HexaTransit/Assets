@@ -55,6 +55,7 @@ test('rules: valid file', () => {
     modeLogos: { HIGHSPEED_RAIL: 'brands/tgv.png' },
     missionCode: '^[A-Z][A-Z0-9]{3}$',
     copiedLines: ['TER'],
+    trainCategories: ['ICE', 'RJX'],
     markerIcons: [{ lines: '^RER', icon: 'rer', name: 'RER' }],
   };
   assert.deepEqual(validateRules(rules, 'logo/fr/x', has), []);
@@ -67,11 +68,12 @@ test('rules: reports every kind of error', () => {
     brands: [{ match: 'a', name: 'X' }, { match: 'b', name: 'X', logo: 'x.png' }, { match: 'c', name: ' ' }],
     modeLogos: { NOPE: 'x.png' },
     copiedLines: [''],
+    trainCategories: ['TOOLONG1'],
     markerIcons: [{ lines: 'x', icon: 'rocket', name: ' ' }],
   };
   const errors = validateRules(rules, 'logo/fr/x', none).join('\n');
   for (const part of ['unknown field', 'invalid regular expression', 'unknown mode "PLANE"', 'already used',
-    'logo not found', 'brand name expected', 'unknown mode "NOPE"', 'copiedLines', 'unknown icon', 'name expected']) {
+    'logo not found', 'brand name expected', 'unknown mode "NOPE"', 'copiedLines', 'unknown icon', 'name expected', 'trainCategories']) {
     assert.ok(errors.includes(part), `missing: ${part}\n${errors}`);
   }
 });

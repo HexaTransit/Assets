@@ -97,6 +97,15 @@ export function renderRulesTab(root) {
     oninput: (e) => { rules.copiedLines = e.target.value.split(',').map((s) => s.trim()).filter(Boolean); touch(); },
   });
 
+  const categories = h('input', {
+    type: 'text', class: 'wide', value: (rules.trainCategories || []).join(', '), placeholder: 'ICE, RJX',
+    oninput: (e) => {
+      const list = e.target.value.split(',').map((s) => s.trim()).filter(Boolean);
+      if (list.length) rules.trainCategories = list; else delete rules.trainCategories;
+      touch();
+    },
+  });
+
   const markers = listEditor('markerIcons', () => ({ lines: '', icon: 'bus' }), (it) => [
     h('label', {}, 'Line name matches', rx({ value: it.lines, onChange: (v) => { it.lines = v; touch(); } })),
     h('label', {}, 'Map icon', (() => {
@@ -115,6 +124,7 @@ export function renderRulesTab(root) {
     section('Brands', 'Commercial brands sharing one route become their own line. The first match wins: put the most specific first (use ↑ ↓).', brands),
     section('Logos by mode', 'Logo of the routes without a brand name, per mode.', modeLogosBox),
     section('Mission code', 'Pattern of mission codes published as destination (RER-like). Case-sensitive.', mission),
+    section('Train categories', 'Categories of long-distance trains published as "<category> <number>" (comma-separated). Completes the list shared by all feeds.', categories),
     section('Copied lines', 'Line names under which the feed republishes trains of another feed (comma-separated).', copied),
     section('Marker icons', 'Map marker icon of a stop served by some lines.', markers),
   );

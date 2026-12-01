@@ -28,7 +28,17 @@ MARKER_ICONS = {
     'bus', 'tram', 'metro', 'rer', 'train', 'ferry', 'cable',
 }
 
-FIELDS = {'modeFixes', 'brands', 'modeLogos', 'missionCode', 'copiedLines', 'markerIcons'}
+FIELDS = {'modeFixes', 'brands', 'modeLogos', 'missionCode', 'copiedLines', 'markerIcons',
+          'trainCategories'}
+
+# Règles valables pour tous les flux (rules_global.json à la racine)
+GLOBAL_FIELDS = {'trainCategories'}
+CATEGORY = re.compile(r'^[A-Za-z]{1,5}$')
+
+
+def check_categories(errors, where, value):
+    if not isinstance(value, list) or not all(isinstance(c, str) and CATEGORY.match(c) for c in value):
+        errors.append(f'{where}: liste de catégories de trains attendue (1 à 5 lettres : « ICE », « RJX »)')
 
 
 def check_regex(errors, where, value):
@@ -110,6 +120,9 @@ def check_file(path, network_dir):
     if 'missionCode' in rules:
         check_regex(errors, f'{path}: missionCode', rules['missionCode'])
 
+    if 'trainCategories' in rules:
+        check_categories(errors, f'{path}: trainCategories', rules['trainCategories'])
+
     copied = rules.get('copiedLines', [])
     if not isinstance(copied, list) or not all(isinstance(c, str) and c for c in copied):
         errors.append(f'{path}: copiedLines doit être une liste de noms de lignes')
@@ -127,8 +140,25 @@ def check_file(path, network_dir):
     return errors
 
 
+def check_global(path):
+    if not os.path.isfile(path):
+        return []
+    try:
+        with open(path, encoding='utf-8-sig') as f:
+            rules = json.load(f)
+    except json.JSONDecodeError as e:
+        return [f'{path}: JSON invalide ({e})']
+    if not isinstance(rules, dict):
+        return [f'{path}: objet JSON attendu']
+    errors = [f'{path}: champ inconnu « {k} » ({", ".join(sorted(GLOBAL_FIELDS))})'
+              for k in rules if k not in GLOBAL_FIELDS]
+    if 'trainCategories' in rules:
+        check_categories(errors, f'{path}: trainCategories', rules['trainCategories'])
+    return errors
+
+
 def main():
-    errors = []
+    errors = check_global('rules_global.json')
     count = 0
     for country in sorted(os.listdir(LOGO)):
         cdir = os.path.join(LOGO, country)

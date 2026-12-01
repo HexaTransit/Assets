@@ -4,7 +4,8 @@
 // générique et applique ces règles aux données des flux concernés.
 //
 // Sortie :
-//   {"version": 1, "feeds": {"<flux>": {"network": "fr-sncf", …règles}}}
+//   {"version": 1, "global": {…règles de tous les flux},
+//    "feeds": {"<flux>": {"network": "fr-sncf", …règles}}}
 //
 // Les logos (`logo` des marques, `modeLogos`) sont publiés en URL
 // complètes. Voir README.md (« Network rules ») pour le format.
@@ -51,6 +52,11 @@ function merge_rules(array $a, array $b): array
     return $a;
 }
 
+// Règles valables pour tous les flux (rules_global.json), que les règles d'un
+// réseau complètent : catégories de trains, par exemple
+$global = read_json(__DIR__ . DIRECTORY_SEPARATOR . 'rules_global.json');
+if (!is_array($global)) $global = [];
+
 $feeds = [];
 foreach (networks($logoDir) as $network) {
     $rules = read_json($network['dir'] . DIRECTORY_SEPARATOR . 'rules.json');
@@ -67,6 +73,6 @@ foreach (networks($logoDir) as $network) {
 ksort($feeds);
 
 send_body(json_encode(
-    ['version' => 1, 'feeds' => (object) $feeds],
+    ['version' => 1, 'global' => (object) $global, 'feeds' => (object) $feeds],
     JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
 ));

@@ -9,7 +9,7 @@ export const MODES = [
   'CABLE_CAR',
 ];
 export const MARKER_ICONS = ['bus', 'tram', 'metro', 'rer', 'train', 'ferry', 'cable'];
-export const RULE_FIELDS = ['modeFixes', 'brands', 'modeLogos', 'missionCode', 'copiedLines', 'markerIcons'];
+export const RULE_FIELDS = ['modeFixes', 'brands', 'modeLogos', 'missionCode', 'copiedLines', 'markerIcons', 'trainCategories'];
 
 export const FOLDER_RE = /^[a-z0-9][a-z0-9-]*$/;
 export const IMAGE_PATH_RE = /^([A-Za-z0-9][A-Za-z0-9_-]*\/)*[A-Za-z0-9][A-Za-z0-9._-]*\.(png|jpe?g|webp)$/;
@@ -88,6 +88,10 @@ export function validateRules(rules, networkDir, hasFile) {
   const copied = rules.copiedLines || [];
   if (!Array.isArray(copied) || !copied.every((c) => typeof c === 'string' && c)) {
     errors.push('copiedLines: list of line names expected');
+  }
+  if (rules.trainCategories !== undefined
+      && !(Array.isArray(rules.trainCategories) && rules.trainCategories.every((c) => /^[A-Za-z]{1,5}$/.test(c)))) {
+    errors.push('trainCategories: list of train categories expected (1 to 5 letters, e.g. "ICE")');
   }
   (rules.markerIcons || []).forEach((m, i) => {
     const w = `markerIcons[${i}]`;
