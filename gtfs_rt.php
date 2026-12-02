@@ -76,8 +76,12 @@ function gtfs_rt_text(string $buf, ?string $language): ?string
 
 /**
  * Alertes d'un flux GTFS-RT :
- * [['id', 'routes' => [route_id…], 'cause', 'effect', 'severityLevel', 'header',
- *   'description', 'url', 'periods' => [[début, fin]…]], …]
+ * [['id', 'routes' => [route_id…], 'routeStops' => [route_id => [stop_id…] | null],
+ *   'cause', 'effect', 'severityLevel', 'header', 'description', 'url',
+ *   'periods' => [[début, fin]…]], …]
+ * routeStops : pour chaque ligne, les arrêts nommés avec elle dans un même
+ * informed_entity (« ligne 13 à Champs-Élysées ») ; null si au moins un
+ * informed_entity vise la ligne sans arrêt (toute la ligne est touchée).
  * Les champs absents valent null (effect : 8 = UNKNOWN_EFFECT et cause : 1 =
  * UNKNOWN_CAUSE, leurs valeurs par défaut dans la spécification).
  */
@@ -99,6 +103,7 @@ function gtfs_rt_alerts(string $feed, ?string $language = null): array
         $alert = [
             'id' => $id,
             'routes' => [],
+            'routeStops' => [],
             'cause' => 1,
             'effect' => 8,
             'severityLevel' => null,
@@ -118,9 +123,22 @@ function gtfs_rt_alerts(string $feed, ?string $language = null): array
                     }
                     $alert['periods'][] = [$start, $end];
                     break;
-                case 5: // informed_entity
+                case 5: // informed_entity (2 : route_id, 5 : stop_id)
+                    $route = null;
+                    $stop = null;
                     foreach (pb_fields($v) as [$h, $r]) {
-                        if ($h === 2 && $r !== '') $alert['routes'][] = $r;
+                        if ($h === 2 && is_string($r) && $r !== '') $route = $r;
+                        if ($h === 5 && is_string($r) && $r !== '') $stop = $r;
+                    }
+                    if ($route === null) break;
+                    $alert['routes'][] = $route;
+                    if ($stop === null) {
+                        $alert['routeStops'][$route] = null;
+                    } elseif (!array_key_exists($route, $alert['routeStops'])) {
+                        $alert['routeStops'][$route] = [$stop];
+                    } elseif ($alert['routeStops'][$route] !== null
+                        && !in_array($stop, $alert['routeStops'][$route], true)) {
+                        $alert['routeStops'][$route][] = $stop;
                     }
                     break;
                 case 6:

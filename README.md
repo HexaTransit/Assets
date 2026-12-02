@@ -192,7 +192,16 @@ compressed JSON with an ETag (empty 304 when nothing changed). Each alert carrie
 ~30 KB instead of ~150 KB per refresh. `trafic.php` publishes its URL as
 `alerts` for every network with a `gtfsRTUrl`; nothing to add in the
 network files. The decoding (`gtfs_rt.php`) needs no PHP extension other
-than curl. To test on a saved feed:
+than curl.
+
+An alert that names a line only together with stops (every
+`informed_entity` of that line has a `stop_id`: "station closed", "stop not
+served") lists them in `stops` (`{lineId: [stopId…]}`): the app then marks
+those stops on the map instead of the whole line. Their position comes in
+`places`, asked once to Transitous under the feeds of the network's
+`transitous.json` and kept in a permanent cache (at most ~4 s of lookups per
+feed read, the rest at the next reads). To test on a saved feed
+(`--no-places` skips the lookups):
 
 ```
 php alerts.php --network=fr-idf --feed=alerts.pb
