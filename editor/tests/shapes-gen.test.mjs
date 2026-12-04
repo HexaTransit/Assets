@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
 
-import { applyGenerated, chains, clean, linesToDraw, mergeFound, modesOf, simplify } from '../src/shapes-gen.js';
+import { applyGenerated, chains, clean, linesToDraw, mergeFound, modesOf, simplify, stitch } from '../src/shapes-gen.js';
 import { csvRows, extractShapes, splitCsv, zipEntries } from '../src/gtfs.js';
 
 // ---- Cleaning: same results as generate_line_shapes.py ----
@@ -13,7 +13,17 @@ test('clean() matches generate_line_shapes.py (fork, both directions, duplicate 
   const parallel = trunk.slice(2, 9).map((p) => [p[0], p[1] + 0.00005]);
   const raw = [trunk, [...trunk].reverse(), branch, trunk.slice(0, 7), parallel];
   // Output of clean() in .github/scripts/generate_line_shapes.py for the same input
-  assert.deepEqual(clean(raw), [[[2.3, 48.85], [2.311, 48.85002]], [[2.306, 48.85], [2.313, 48.8556]]]);
+  assert.deepEqual(clean(raw), [[[2.3, 48.85], [2.311, 48.85002]], [[2.306, 48.85001], [2.306, 48.85], [2.313, 48.8556]]]);
+});
+
+test('stitch() closes the gap left by a removed piece, not a terminus (same output as _stitch of the script)', () => {
+  const A = [[2.30, 48.85], [2.31, 48.85]];
+  const C = [[2.3104, 48.8502], [2.32, 48.8502]];
+  const B = [[2.31, 48.85], [2.3104, 48.8502]]; // removed: it joined A and C, ~35 m apart
+  assert.deepEqual(stitch([A, C], [A, B, C], 15),
+    [[[2.3, 48.85], [2.31, 48.85], [2.3104, 48.8502]], [[2.31, 48.85], [2.3104, 48.8502], [2.32, 48.8502]]]);
+  const T = [[2.30, 48.86], [2.31, 48.86]]; // touched nothing before: a terminus stays as it is
+  assert.deepEqual(stitch([T, C], [T, C], 15), [T, C]);
 });
 
 test('chains() merges overlapping variants and cuts at forks', () => {
@@ -39,10 +49,14 @@ const groups = [
   [{ transportLogo: 'assets/icons/transportMode/bus_white.png' }, { lineId: '10', lineName: '10' }],
 ];
 
-test('modes and lines to draw follow the icons of the groups (buses left out)', () => {
+test('lines to draw: those that have a path, plus the lines without one of the modes not skipped', () => {
   assert.deepEqual(modesOf(groups), [['tram', 2], ['bus', 1]]);
-  assert.deepEqual([...linesToDraw(groups, new Set(['bus']))], [['T1', 'T1'], ['T2', 'T2']]);
-  assert.equal(linesToDraw(groups, new Set()).size, 3);
+  const bus = new Set(['bus']);
+  assert.deepEqual([...linesToDraw(groups, { skip: bus })], [['T1', 'T1'], ['T2', 'T2']]);
+  assert.equal(linesToDraw(groups).size, 3);
+  // T2 was removed from the paths, bus 10 kept: only the lines that have a path, whatever their mode
+  assert.deepEqual([...linesToDraw(groups, { existing: new Set(['T1', '10']), addMissing: false, skip: bus }).keys()], ['T1', '10']);
+  assert.deepEqual([...linesToDraw(groups, { existing: new Set(['10']), addMissing: true, skip: bus }).keys()], ['T1', 'T2', '10']);
 });
 
 test('applyGenerated() replaces found lines, keeps the others, and takes the GTFS colour', async () => {
@@ -50,7 +64,7 @@ test('applyGenerated() replaces found lines, keeps the others, and takes the GTF
   const replaced = { props: { lineId: 'T1', name: 'Tram 1', color: '#111111' }, lines: [[[0, 0], [1, 1]]], raw: 'x', base: null };
   const features = [replaced, kept];
   const found = mergeFound(new Map(), { routes: { T1: { color: '#FF0000', shapes: [[[2.3, 48.85], [2.31, 48.85]]] }, 10: { color: null, shapes: [[[2.3, 48.85], [2.31, 48.86]]] } } });
-  const out = await applyGenerated(features, linesToDraw(groups, new Set(['bus'])), found);
+  const out = await applyGenerated(features, linesToDraw(groups, { skip: new Set(['bus']) }), found);
   assert.deepEqual(out.done, ['T1']);
   assert.deepEqual(replaced.lines, [[[2.3, 48.85], [2.31, 48.85]]]);
   assert.equal(replaced.props.color, '#FF0000');

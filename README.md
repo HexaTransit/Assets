@@ -167,12 +167,17 @@ python .github/scripts/generate_line_shapes.py --network fr-idf --source idfm
 - `--source geojson:<URL>` reads any GeoJSON whose Features carry the line id
   in `--id-property` (and its color in `--color-property`);
 - `--line <lineId>` regenerates only that line.
+- when `shapes.geojson` exists, only its lines are regenerated: a line you
+  removed from it stays out. `--add-missing` also draws the lines of
+  `trafic.json` that have no path (of the modes not left out).
 - bus lines (groups whose `transportLogo` is `…/bus_white.png`) are left
   out, as they would clutter the map; `--skip-mode <mode>` chooses the modes
   to leave out (`--skip-mode none` draws every line).
 
 The generator merges the overlapping variants of a line (directions,
-branches) into a single network of paths, so the file stays light. At
+branches) into a single network of paths, so the file stays light. Pieces
+that run a few metres along a kept one are removed, and the ends they used to
+join are reconnected (`_stitch`), so the paths have no gap. At
 deployment, `build_line_shapes.py` turns each `shapes.geojson` into a compact
 `shapes.min.json` (Google encoded polylines, not versioned), which
 `trafic.php` publishes instead: ~40 KB transferred for the whole IDF.
@@ -287,8 +292,9 @@ and opens the pull request for you. The usual checks (including the app conformi
   repository's version), add a path to a line that has none, or import several lines at once from a GeoJSON
   (drawn with [geojson.io](https://geojson.io), for example). Paths are simplified to about 10 m, previewed and
   checked, and `"shapes"` is declared in `trafic.json` if needed. *Generate the paths from the GTFS of the network*
-  draws every line from the shapes of its Transitous feeds, like `generate_line_shapes.py --source gtfs` (buses left
-  out by default); the IDFM source stays in the script.
+  redraws the lines that have a path from the shapes of its Transitous feeds, like `generate_line_shapes.py --source gtfs`
+  (a line removed from the paths stays out; *Also draw the lines without a path* adds the others, buses left out by
+  default); the IDFM source stays in the script.
 - Network identity: name, city, logo and alerts URL of a network (the header of its `trafic.json`; only the
   changed lines appear in the pull request).
 - Map editor: "Edit points on a map" on a line shows it over a map: drag a point to move it, click or drag a handle

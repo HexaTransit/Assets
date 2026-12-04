@@ -313,6 +313,9 @@ function generatePanel(box, onApplied) {
   const groups = state.groups;
   const modes = groups ? modesOf(groups).filter(([, n]) => n) : [];
   const checks = new Map(modes.map(([mode]) => [mode, h('input', { type: 'checkbox', checked: mode !== 'bus' })]));
+  // By default only the lines that already have a path: the contributor may have removed some on purpose
+  const addMissing = h('input', { type: 'checkbox', checked: !s.features.length });
+  const modesRow = h('span', { class: 'row-inline' });
   const status = h('p', { class: 'hint', role: 'status' });
   const result = h('div');
   const found = new Map();  // lineId -> {color, shapes}: raw shapes of the feeds read so far
@@ -321,9 +324,16 @@ function generatePanel(box, onApplied) {
   let busy = false;
 
   const wanted = () => {
-    if (!groups) return new Map(s.ids);
-    return linesToDraw(groups, new Set(modes.map(([m]) => m).filter((m) => !checks.get(m).checked)));
+    const existing = new Set(s.features.map((f) => String(f.props.lineId)));
+    if (!groups) return new Map([...s.ids].filter(([id]) => existing.has(id) || addMissing.checked));
+    const skip = new Set(modes.map(([m]) => m).filter((m) => !checks.get(m).checked));
+    return linesToDraw(groups, { existing, addMissing: addMissing.checked, skip });
   };
+  const syncModes = () => {
+    for (const c of checks.values()) c.disabled = !addMissing.checked;
+    modesRow.classList.toggle('muted', !addMissing.checked);
+  };
+  addMissing.addEventListener('change', syncModes);
   const say = (text) => { status.textContent = text; };
 
   const fromFiles = async (files) => {
@@ -348,7 +358,7 @@ function generatePanel(box, onApplied) {
   const generate = async () => {
     if (busy) return;
     const lines = wanted();
-    if (!lines.size) { say('No line to draw: tick at least one mode.'); return; }
+    if (!lines.size) { say('No line to draw: tick “Also draw the lines without a path” and at least one mode.'); return; }
     busy = true;
     found.clear(); failures = []; notes = [];
     clear(result);
@@ -411,17 +421,21 @@ function generatePanel(box, onApplied) {
 
   box.append(h('details', { class: 'card' },
     h('summary', {}, 'Generate the paths from the GTFS of the network'),
-    h('p', { class: 'hint' }, 'Draws each line of trafic.json with the shapes (shapes.txt) of its trips in the GTFS, matched by lineId = route_id, ',
-      'merged and simplified like generate_line_shapes.py. Lines that are not found keep their current path.'),
-    modes.length ? h('div', { class: 'row' }, h('span', {}, 'Modes to draw:'),
-      modes.map(([mode, n]) => h('label', { class: 'field-inline' }, checks.get(mode), `${mode || '(no icon)'} (${n})`)),
-      h('span', { class: 'hint' }, 'Buses would clutter the map.')) : null,
+    h('p', { class: 'hint' }, 'Draws the lines with the shapes (shapes.txt) of their trips in the GTFS, matched by lineId = route_id, ',
+      'merged and simplified like generate_line_shapes.py. The lines that already have a path are redrawn; a line you removed stays out. ',
+      'Lines that are not found keep their current path.'),
+    h('div', { class: 'row' },
+      h('label', { class: 'field-inline' }, addMissing, `Also draw the lines without a path${modes.length ? ', of the modes:' : ''}`),
+      modes.length ? append(modesRow,
+        modes.map(([mode, n]) => h('label', { class: 'field-inline' }, checks.get(mode), `${mode || '(no icon)'} (${n})`)),
+        h('span', { class: 'hint' }, 'Buses would clutter the map.')) : null),
     h('div', { class: 'row' },
       feeds.length
         ? h('button', { type: 'button', class: 'primary', onclick: generate }, icon('download', 16), `Generate from ${feeds.length === 1 ? 'the Transitous feed' : `the ${feeds.length} Transitous feeds`}`)
         : h('span', { class: 'hint' }, 'This network has no Transitous feed (transitous.json).'),
       filePicker(feeds.length ? 'or use GTFS files (.zip)…' : 'Use GTFS files (.zip)…', (files) => { found.clear(); failures = []; notes = []; fromFiles(files); })),
     status, result));
+  syncModes();
   return box;
 }
 

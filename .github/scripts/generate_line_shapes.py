@@ -13,6 +13,10 @@ trafic.json sont tracées, sauf celles des modes exclus (--skip-mode, les bus
 par défaut : trop nombreux, ils noieraient la carte). Le mode d'une ligne est
 celui de l'icône de son groupe (`assets/icons/transportMode/<mode>_white.png`).
 
+Si shapes.geojson existe, seules ses lignes sont régénérées : une ligne qu'on
+en a retirée n'y revient pas. --add-missing y ajoute les lignes des modes non
+exclus qui n'y sont pas ; --line choisit les lignes à régénérer.
+
 Sources des tracés (--source) :
   gtfs (défaut)   les `shapes.txt` des GTFS déclarés dans transitous.json ;
   idfm            les données ouvertes d'Île-de-France Mobilités (le GTFS
@@ -547,7 +551,8 @@ def _drop_redundant(paths, tol_m=15, keep_ratio=0.15):
     (quais, raccords, double voie) qui ne se superposent pas exactement.
     Un morceau est gardé si plus de keep_ratio de sa longueur est à plus de
     tol_m des morceaux déjà gardés. Moitié moins de polylignes à dessiner,
-    sans perdre de branche."""
+    sans perdre de branche. Les bouts que le retrait d'un morceau a laissés
+    en l'air sont ensuite raccordés (_stitch)."""
     if not paths:
         return paths
     kx = 111_320 * math.cos(math.radians(paths[0][0][1]))
@@ -591,7 +596,68 @@ def _drop_redundant(paths, tol_m=15, keep_ratio=0.15):
         if not kept or far / len(pts) > keep_ratio:
             kept.append(path)
             add(path)
-    return kept
+    return _stitch(kept, paths, tol_m)
+
+
+def _near_point(grid, cell, x, y, skip, limit):
+    """Point le plus proche de (x, y) sur les segments de la grille (hors
+    morceau skip), à moins de limit, et sa distance : (d, (x, y)) ou None."""
+    best = None
+    for i in (int(x // cell) - 1, int(x // cell), int(x // cell) + 1):
+        for j in (int(y // cell) - 1, int(y // cell), int(y // cell) + 1):
+            for idx, a, b in grid.get((i, j), ()):
+                if idx == skip:
+                    continue
+                dx, dy = b[0] - a[0], b[1] - a[1]
+                n = dx * dx + dy * dy
+                t = 0 if n == 0 else max(0.0, min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy) / n))
+                d = math.hypot(x - a[0] - t * dx, y - a[1] - t * dy)
+                if d <= limit and (best is None or d < best[0]):
+                    best = (d, (a[0] + t * dx, a[1] + t * dy))
+    return best
+
+
+def _stitch(kept, paths, join_m, snap_m=80):
+    """Raccorde les bouts laissés en l'air par _drop_redundant. Un bout qui
+    touchait (à join_m près) un autre morceau avant le retrait des morceaux
+    redondants, et qui ne touche plus rien, est prolongé jusqu'au point le
+    plus proche des autres morceaux gardés, à snap_m au plus : le morceau
+    retiré faisait la jonction (là où les deux sens se séparent). Un bout
+    qui ne touchait rien est un terminus : il reste tel quel."""
+    if not kept:
+        return kept
+    kx = 111_320 * math.cos(math.radians(paths[0][0][1]))
+    ky = 111_320
+    cell = snap_m
+
+    def index(items):
+        grid = defaultdict(list)
+        for idx, path in enumerate(items):
+            pts = [(p[0] * kx, p[1] * ky) for p in path]
+            for a, b in zip(pts, pts[1:]):
+                for i in range(int(min(a[0], b[0]) // cell), int(max(a[0], b[0]) // cell) + 1):
+                    for j in range(int(min(a[1], b[1]) // cell), int(max(a[1], b[1]) // cell) + 1):
+                        grid[(i, j)].append((idx, a, b))
+        return grid
+
+    before, after = index(paths), index(kept)
+    origin = {id(p): i for i, p in enumerate(paths)}
+    out = [list(p) for p in kept]
+    for idx, path in enumerate(kept):
+        for at_start in (True, False):
+            p = path[0] if at_start else path[-1]
+            x, y = p[0] * kx, p[1] * ky
+            if _near_point(after, cell, x, y, idx, 1):
+                continue  # raccordé
+            if not _near_point(before, cell, x, y, origin.get(id(path)), join_m):
+                continue  # terminus
+            hit = _near_point(after, cell, x, y, idx, snap_m)
+            if hit is None:
+                continue
+            q = [round(hit[1][0] / kx, DECIMALS), round(hit[1][1] / ky, DECIMALS)]
+            if q != p:
+                out[idx].insert(0, q) if at_start else out[idx].append(q)
+    return out
 
 
 def clean(lines):
@@ -619,16 +685,36 @@ def main():
                         help='ne pas retracer les lignes de station en station')
     parser.add_argument('--skip-mode', action='append',
                         help='mode non tracé (répétable, défaut : bus ; "none" pour tout tracer)')
+    parser.add_argument('--add-missing', action='store_true',
+                        help='tracer aussi les lignes de trafic.json absentes de shapes.geojson')
     args = parser.parse_args()
 
     ndir = network_dir(args.network)
     skip = set(args.skip_mode or ['bus']) - {'none'}
-    lines = trafic_lines(ndir, skip)
+    lines = trafic_lines(ndir)          # toutes les lignes, dans l'ordre de trafic.json
+    drawable = trafic_lines(ndir, skip)  # hors modes exclus
     modes = trafic_modes(ndir)
-    wanted = set(args.line or lines)
-    unknown = wanted - set(lines)
-    if unknown:
-        sys.exit(f'lignes absentes de trafic.json (ou d’un mode exclu) : {sorted(unknown)}')
+
+    # Les tracés existants sont conservés pour les lignes non trouvées
+    out_path = os.path.join(ndir, 'shapes.geojson')
+    existing = {}
+    if os.path.isfile(out_path):
+        with open(out_path, encoding='utf-8') as f:
+            for feat in json.load(f).get('features', []):
+                existing[feat['properties']['lineId']] = feat
+
+    # Lignes à tracer : celles déjà dans shapes.geojson (le choix de qui l'a
+    # rempli : une ligne retirée n'est pas remise), plus, avec --add-missing
+    # ou sans shapes.geojson, celles des modes non exclus.
+    if args.line:
+        wanted = set(args.line)
+        unknown = wanted - set(lines)
+        if unknown:
+            sys.exit(f'lignes absentes de trafic.json : {sorted(unknown)}')
+    else:
+        wanted = {i for i in lines if i in existing}
+        if args.add_missing or not existing:
+            wanted |= set(drawable)
 
     print(f'{args.network} : {len(wanted)} ligne(s), source {args.source}', file=sys.stderr)
     stops = {}
@@ -656,17 +742,9 @@ def main():
     else:
         sys.exit(f'source inconnue : {args.source}')
 
-    # Les tracés existants sont conservés pour les lignes non trouvées
-    out_path = os.path.join(ndir, 'shapes.geojson')
-    existing = {}
-    if os.path.isfile(out_path):
-        with open(out_path, encoding='utf-8') as f:
-            for feat in json.load(f).get('features', []):
-                existing[feat['properties']['lineId']] = feat
-
     features, missing = [], []
     for line_id, name in lines.items():
-        if line_id in found:
+        if line_id in wanted and line_id in found:
             color, geom = found[line_id]
             props = {'lineId': line_id, 'name': name}
             old_color = existing.get(line_id, {}).get('properties', {}).get('color')
@@ -679,7 +757,7 @@ def main():
                              'geometry': {'type': 'MultiLineString', 'coordinates': clean(geom)}})
         elif line_id in existing:
             features.append(existing[line_id])
-        else:
+        elif line_id in wanted:
             missing.append(f'{line_id} ({name})')
 
     with open(out_path, 'w', encoding='utf-8', newline='\n') as f:

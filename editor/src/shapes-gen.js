@@ -193,7 +193,71 @@ export function dropRedundant(paths, tolM = 15, keepRatio = 0.15) {
     const far = pts.filter(([x, y]) => !near(x, y)).length;
     if (!kept.length || far / pts.length > keepRatio) { kept.push(p); add(p); }
   }
-  return kept;
+  return stitch(kept, paths, tolM);
+}
+
+/** Closest point to (x, y) on the segments of the grid (outside piece `skip`), within `limit`: [d, [x, y]] or null. */
+function nearPoint(grid, cell, x, y, skip, limit) {
+  let best = null;
+  const cx = Math.floor(x / cell); const cy = Math.floor(y / cell);
+  for (let i = cx - 1; i <= cx + 1; i++) {
+    for (let j = cy - 1; j <= cy + 1; j++) {
+      for (const [idx, a, b] of grid.get(`${i},${j}`) || []) {
+        if (idx === skip) continue;
+        const dx = b[0] - a[0]; const dy = b[1] - a[1];
+        const n = dx * dx + dy * dy;
+        const t = n === 0 ? 0 : Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / n));
+        const d = Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
+        if (d <= limit && (best === null || d < best[0])) best = [d, [a[0] + t * dx, a[1] + t * dy]];
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Joins the ends left hanging by dropRedundant(): an end that touched (within joinM) another piece before the
+ * redundant pieces were removed, and touches nothing now, is extended to the closest point of the other kept
+ * pieces, snapM at most (the removed piece made the junction). An end that touched nothing is a terminus.
+ */
+export function stitch(kept, paths, joinM, snapM = 80) {
+  if (!kept.length) return kept;
+  const kx = 111320 * Math.cos((paths[0][0][1] * Math.PI) / 180);
+  const ky = 111320;
+  const cell = snapM;
+  const index = (items) => {
+    const grid = new Map();
+    items.forEach((path, idx) => {
+      const pts = path.map((p) => [p[0] * kx, p[1] * ky]);
+      for (let s = 1; s < pts.length; s++) {
+        const a = pts[s - 1]; const b = pts[s];
+        for (let i = Math.floor(Math.min(a[0], b[0]) / cell); i < Math.floor(Math.max(a[0], b[0]) / cell) + 1; i++) {
+          for (let j = Math.floor(Math.min(a[1], b[1]) / cell); j < Math.floor(Math.max(a[1], b[1]) / cell) + 1; j++) {
+            const key = `${i},${j}`;
+            if (!grid.has(key)) grid.set(key, []);
+            grid.get(key).push([idx, a, b]);
+          }
+        }
+      }
+    });
+    return grid;
+  };
+  const before = index(paths); const after = index(kept);
+  const out = kept.map((p) => [...p]);
+  kept.forEach((path, idx) => {
+    const origin = paths.indexOf(path);
+    for (const atStart of [true, false]) {
+      const p = atStart ? path[0] : path.at(-1);
+      const x = p[0] * kx; const y = p[1] * ky;
+      if (nearPoint(after, cell, x, y, idx, 1)) continue; // joined
+      if (!nearPoint(before, cell, x, y, origin === -1 ? null : origin, joinM)) continue; // terminus
+      const hit = nearPoint(after, cell, x, y, idx, snapM);
+      if (!hit) continue;
+      const q = [round(hit[1][0] / kx), round(hit[1][1] / ky)];
+      if (q[0] !== p[0] || q[1] !== p[1]) { if (atStart) out[idx].unshift(q); else out[idx].push(q); }
+    }
+  });
+  return out;
 }
 
 /** Deduplicates, glues, simplifies and rounds the polylines of a line, then removes the redundant pieces. */
@@ -228,12 +292,20 @@ export function modesOf(groups) {
   return [...modes];
 }
 
-/** lineId -> lineName of the lines to draw (groups whose mode is not skipped), in the order of trafic.json. */
-export function linesToDraw(groups, skip) {
+/**
+ * lineId -> lineName of the lines to draw, in the order of trafic.json: the lines that already have a path
+ * (`existing`: what the contributor chose to keep, a line removed from the paths does not come back), and with
+ * `addMissing` the lines without a path of the modes that are not skipped. Like main() of the script.
+ */
+export function linesToDraw(groups, { existing = new Set(), addMissing = true, skip = new Set() } = {}) {
   const lines = new Map();
   for (const g of groups || []) {
-    if (skip.has(groupMode(g))) continue;
-    for (const it of g) if (it && !isHeader(it) && it.lineId && !lines.has(String(it.lineId))) lines.set(String(it.lineId), it.lineName || '');
+    const drawable = addMissing && !skip.has(groupMode(g));
+    for (const it of g) {
+      if (!it || isHeader(it) || !it.lineId) continue;
+      const id = String(it.lineId);
+      if (!lines.has(id) && (existing.has(id) || drawable)) lines.set(id, it.lineName || '');
+    }
   }
   return lines;
 }

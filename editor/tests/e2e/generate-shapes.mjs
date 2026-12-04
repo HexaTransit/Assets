@@ -17,6 +17,7 @@ const model = () => page.evaluate(async () => {
     tram: f('TCAR:90') && { lines: f('TCAR:90').lines, color: f('TCAR:90').props.color },
     ferry: f('TCAR:99') && { lines: f('TCAR:99').lines },
     bus: !!f('TCAR:10') && f('TCAR:10').raw === null,
+  t5: !!f('TCAR:95'),
     changes: S.computeChanges().map((c) => `${c.path.split('/').pop()}:${c.kind}`),
     errors: S.collectProblems().errors,
   };
@@ -70,15 +71,15 @@ await page.waitForSelector('summary:has-text("Generate the paths from the GTFS")
 await page.click('summary:has-text("Generate the paths from the GTFS")');
 
 const modes = await page.locator('label.field-inline:has(input[type=checkbox])').allInnerTexts();
-ok('one checkbox per mode, buses unticked', modes.length === 3
-  && await page.locator('label:has-text("bus") input').isChecked() === false
-  && await page.locator('label:has-text("tram") input').isChecked(), modes.join(' | '));
+ok('the network has paths: only they are redrawn, the modes are for the lines without a path',
+  await page.locator('label:has-text("Also draw the lines without a path") input').isChecked() === false
+  && await page.locator('label:has-text("bus (") input').isDisabled(), modes.join(' | '));
 
-// 1. Through the relay
+// 1. Through the relay: the 7 lines that have a path
 await page.click('button:has-text("Generate from the Transitous feed")');
-await page.waitForSelector('text=Paths found for 1 of 2 line(s).');
-ok('the relay is asked for the feed of transitous.json and the tram and ferry only',
-  asked?.feed?.startsWith('fr-') && JSON.stringify(asked.routes) === JSON.stringify(['TCAR:90', 'TCAR:99']), JSON.stringify(asked));
+await page.waitForSelector('text=Paths found for 1 of 7 line(s).');
+ok('the relay is asked for the feed of transitous.json and the lines that have a path',
+  asked?.feed?.startsWith('fr-') && asked.routes.length === 7 && asked.routes.includes('TCAR:95') && !asked.routes.includes('TCAR:10'), JSON.stringify(asked));
 ok('nothing changes before Apply', (await model()).changes.length === 0);
 await page.screenshot({ path: join(out, 'generate-found.png'), fullPage: false });
 await page.click('button:has-text("Replace 1 line path(s)")');
@@ -89,9 +90,17 @@ ok('the tram gets one merged, simplified path and the GTFS colour',
 ok('shapes.geojson is in the pull request, without error', m.changes.some((c) => c.startsWith('shapes.geojson')) && !m.errors.length, `${m.changes} ${m.errors}`);
 ok('the generated line is shown as edited in the list', await page.locator('tbody tr:has(button:has-text("TCAR:90")) .pill.edited').count() === 1);
 
+// A line removed from the paths is not drawn again
+await page.click('tbody tr:has(button:has-text("TCAR:95")) button[aria-label="Delete the path"]');
+await page.click('button:has-text("Generate from the Transitous feed")');
+await page.waitForSelector('text=Paths found for 1 of 6 line(s).');
+ok('a removed line is not asked again', asked.routes.length === 6 && !asked.routes.includes('TCAR:95'), JSON.stringify(asked.routes));
+await page.click('button:has-text("Cancel")');
+
 // 2. The relay fails: a GTFS chosen by hand, read in the browser (buses ticked this time)
 relay = 'fail';
-await page.locator('label:has-text("bus") input').check();
+await page.locator('label:has-text("Also draw the lines without a path") input').check();
+await page.locator('label:has-text("bus (") input').check();
 await page.click('button:has-text("Generate from the Transitous feed")');
 await page.waitForSelector('.card.warn:has-text("téléchargement du GTFS impossible")');
 ok('the failure links to the GTFS to download', await page.locator('.card.warn a[href="https://example.org/gtfs.zip"]').count() === 1);
@@ -107,6 +116,7 @@ await page.waitForSelector('text=2 line path(s) generated');
 m = await model();
 ok('the ferry and bus 10 come from the archive', JSON.stringify(m.ferry?.lines) === JSON.stringify([[[1.05, 49.43], [1.06, 49.435]]]) && m.bus, JSON.stringify(m.ferry));
 ok('the tram generated before keeps its path', m.tram?.lines.length === 1);
+ok('the removed line, missing from the archive, stays out', !m.t5);
 await page.screenshot({ path: join(out, 'generate-applied.png'), fullPage: false });
 
 const errors = t.errors.filter((e) => !e.includes('502')); // the failure of the relay, on purpose
