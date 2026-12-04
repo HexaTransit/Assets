@@ -80,6 +80,17 @@ branch (state of the base branch + the current work), after checking that the br
 pushed last. `GitHub.prStatus()` reads the pull request, its check runs, its commit statuses (the `Data ↔ app conformity`
 status of `app-conformity-run.yml`) and the comment of that workflow, which the Review tab shows.
 
+## Generating paths from the GTFS (Shapes tab)
+
+- `gtfs_shapes.php` (repository root, next to `alerts.php`) takes `POST {"feed", "routes"}`: it only downloads feeds of the
+  Transitous list (never a URL from the client), keeps the GTFS 12 h in the system temp folder (300 MB at most, one download at
+  a time per feed), and returns the distinct shapes of the routes, unrounded. PHP needs the `curl` and `zip` extensions.
+  Test: `php gtfs_shapes.php --feed=fr-xxx --routes=A,B [--zip=file.zip]`.
+- `src/gtfs.js` does the same from a .zip chosen by the contributor when the relay fails (zip read with `DecompressionStream`,
+  CSV streamed: shapes.txt is never held whole in memory).
+- `src/shapes-gen.js` is a port of `clean()` of `generate_line_shapes.py` (merge of the variants, Douglas-Peucker at 10 m,
+  redundant parallel pieces removed): it gives the same output, keep both in step.
+
 ## Images, countries, renames
 
 - `src/image.js`: an SVG chosen as a logo or a flag is drawn on a canvas through an `<img>` (its scripts never run) and sent as a

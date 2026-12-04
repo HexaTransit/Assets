@@ -8,6 +8,9 @@ import {
   countPoints, edited, featureChanged, featureLengthKm, guessLineId, isColor, lineLengthKm, parseImport,
   removeSegment, revertFeature, setLinePath, simplifyFeature,
 } from './shapes.js';
+import { applyGenerated, fetchFeedShapes, fileShapes, linesToDraw, mergeFound, modesOf } from './shapes-gen.js';
+import { feedUrl } from './transitous.js';
+import { CONFIG } from '../config.js';
 
 let selected = null;  // lineId being edited (it may have no path yet)
 let mapMode = false;  // the visual is the map editor of the selected line
@@ -56,6 +59,7 @@ export function renderShapesTab(root, ctx) {
   const list = h('tbody');
   const missingBox = h('div');
   const importBox = h('div');
+  const generateBox = h('div');
   const headHost = h('div');
   const switchHost = h('div');
   const visualHost = h('div', { class: 'le-visual' });
@@ -246,7 +250,8 @@ export function renderShapesTab(root, ctx) {
     h('p', { class: 'hint' }, 'The app draws these paths on the service map. A path belongs to a line of trafic.json (lineId). ',
       'Pick a line to edit its path on a map, replace it, add or remove segments, simplify it or revert it; or import several lines at once. ',
       'Draw or export paths with a tool such as ', h('a', { href: 'https://geojson.io', target: '_blank', rel: 'noopener' }, 'geojson.io'),
-      '. Large networks can be generated with the script described in the README.'),
+      '. The paths of a whole network can be generated from its GTFS.'),
+    generatePanel(generateBox, draw),
     importPanel(importBox, draw),
     h('div', { class: 'split shapes-layout' },
       h('div', { class: 'list-col' },
@@ -298,6 +303,126 @@ function drawMap(features, highlight, active) {
       'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke',
     }));
   return svg('svg', { viewBox: `${-pad} ${-pad} ${w + 2 * pad} ${hgt + 2 * pad}`, class: 'map-svg', role: 'img', 'aria-label': one ? 'Path of the selected line' : 'Preview of the line paths' }, paths);
+}
+
+// ---- Generation from the GTFS (port of generate_line_shapes.py) ---------------
+
+function generatePanel(box, onApplied) {
+  const s = state.shapes;
+  const feeds = state.feeds || [];
+  const groups = state.groups;
+  const modes = groups ? modesOf(groups).filter(([, n]) => n) : [];
+  const checks = new Map(modes.map(([mode]) => [mode, h('input', { type: 'checkbox', checked: mode !== 'bus' })]));
+  const status = h('p', { class: 'hint', role: 'status' });
+  const result = h('div');
+  const found = new Map();  // lineId -> {color, shapes}: raw shapes of the feeds read so far
+  let failures = [];        // [{feed, message, url}]
+  let notes = [];
+  let busy = false;
+
+  const wanted = () => {
+    if (!groups) return new Map(s.ids);
+    return linesToDraw(groups, new Set(modes.map(([m]) => m).filter((m) => !checks.get(m).checked)));
+  };
+  const say = (text) => { status.textContent = text; };
+
+  const fromFiles = async (files) => {
+    const lines = wanted();
+    for (const file of files) {
+      say(`Reading ${file.name}…`);
+      try {
+        const out = await fileShapes(file, lines.keys());
+        if (!out.hasShapes) notes.push(`${file.name}: no shapes.txt in this GTFS.`);
+        mergeFound(found, out);
+      } catch (e) { notes.push(`${file.name}: ${e.message}.`); }
+    }
+    say('');
+    showResult();
+  };
+  const filePicker = (label, onPick) => {
+    const input = h('input', { type: 'file', accept: '.zip,application/zip', multiple: true, hidden: true });
+    input.addEventListener('change', () => { const files = [...input.files]; input.value = ''; if (files.length) onPick(files); });
+    return [h('button', { type: 'button', class: 'small', onclick: () => input.click() }, icon('upload', 15), label), input];
+  };
+
+  const generate = async () => {
+    if (busy) return;
+    const lines = wanted();
+    if (!lines.size) { say('No line to draw: tick at least one mode.'); return; }
+    busy = true;
+    found.clear(); failures = []; notes = [];
+    clear(result);
+    for (const feed of feeds) {
+      say(`Downloading the GTFS of ${feed} on the server (up to a few minutes for a large feed)…`);
+      try {
+        const out = await fetchFeedShapes(CONFIG.gtfsShapesUrl, feed, lines.keys());
+        if (!out.hasShapes) notes.push(`${feed}: this GTFS has no shapes.txt, it cannot give any path.`);
+        mergeFound(found, out);
+      } catch (e) {
+        failures.push({ feed, message: e.message, url: e.url ?? await feedUrl(feed).catch(() => null) });
+      }
+    }
+    busy = false;
+    say('');
+    showResult();
+  };
+
+  const showResult = () => {
+    clear(result);
+    const lines = wanted();
+    const hits = [...lines.keys()].filter((id) => found.has(id));
+    const missing = [...lines].filter(([id]) => !found.has(id));
+    for (const f of failures) {
+      result.append(h('div', { class: 'card warn' },
+        h('p', {}, h('strong', {}, f.feed), `: ${f.message}.`),
+        h('p', { class: 'hint' }, f.url
+          ? ['Download ', h('a', { href: f.url, target: '_blank', rel: 'noopener' }, 'its GTFS'), ' and choose the .zip here; it is read in your browser.']
+          : 'Choose its GTFS (.zip) from your computer; it is read in your browser.'),
+        h('div', { class: 'row' }, filePicker('Choose the GTFS…', async (files) => {
+          failures = failures.filter((x) => x !== f);
+          await fromFiles(files);
+        }))));
+    }
+    for (const n of notes) result.append(h('p', { class: 'hint' }, n));
+    if (!hits.length) {
+      if (!failures.length) result.append(h('p', { class: 'err' }, 'No path found for the lines to draw: their lineId must be the route_id of the GTFS.'));
+      return;
+    }
+    result.append(
+      h('p', {}, `Paths found for ${hits.length} of ${lines.size} line(s).`),
+      missing.length ? h('details', { class: 'missing' },
+        h('summary', {}, `${missing.length} line(s) not found: they keep their current path`),
+        h('ul', { class: 'plain' }, missing.map(([id, name]) => h('li', {}, `${name || '?'} `, h('code', {}, id))))) : null,
+      h('div', { class: 'row' },
+        h('button', {
+          type: 'button', class: 'primary',
+          onclick: async (e) => {
+            e.target.disabled = true;
+            const out = await applyGenerated(s.features, lines, found, (n) => say(`Cleaning the paths… ${n}/${hits.length}`));
+            notify();
+            onApplied();
+            say('');
+            clear(result);
+            result.append(h('p', { class: 'ok' }, `${out.done.length} line path(s) generated (${out.points} points). Check them below: “Revert this line” gives a line its path of the repository back.`));
+          },
+        }, `Replace ${hits.length} line path(s)`),
+        h('button', { type: 'button', onclick: () => { found.clear(); failures = []; notes = []; clear(result); } }, 'Cancel')));
+  };
+
+  box.append(h('details', { class: 'card' },
+    h('summary', {}, 'Generate the paths from the GTFS of the network'),
+    h('p', { class: 'hint' }, 'Draws each line of trafic.json with the shapes (shapes.txt) of its trips in the GTFS, matched by lineId = route_id, ',
+      'merged and simplified like generate_line_shapes.py. Lines that are not found keep their current path.'),
+    modes.length ? h('div', { class: 'row' }, h('span', {}, 'Modes to draw:'),
+      modes.map(([mode, n]) => h('label', { class: 'field-inline' }, checks.get(mode), `${mode || '(no icon)'} (${n})`)),
+      h('span', { class: 'hint' }, 'Buses would clutter the map.')) : null,
+    h('div', { class: 'row' },
+      feeds.length
+        ? h('button', { type: 'button', class: 'primary', onclick: generate }, icon('download', 16), `Generate from ${feeds.length === 1 ? 'the Transitous feed' : `the ${feeds.length} Transitous feeds`}`)
+        : h('span', { class: 'hint' }, 'This network has no Transitous feed (transitous.json).'),
+      filePicker(feeds.length ? 'or use GTFS files (.zip)…' : 'Use GTFS files (.zip)…', (files) => { found.clear(); failures = []; notes = []; fromFiles(files); })),
+    status, result));
+  return box;
 }
 
 // ---- Import of several lines ------------------------------------------------

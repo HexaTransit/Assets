@@ -11,6 +11,24 @@ export async function listFeeds(cc) {
   return (data.sources || []).filter((s) => s.name).map((s) => `${cc}-${s.name}`).sort();
 }
 
+/**
+ * URL of the static GTFS of a feed ("fr-xxx"), or null. Same choice as load_feed_urls of
+ * check_transitous_routes.py: a "skip" source only when the feed has no other.
+ */
+export async function feedUrl(feed) {
+  const [cc, ...rest] = feed.split('-');
+  const name = rest.join('-');
+  const res = await fetch(FEEDS(cc));
+  if (!res.ok) return null;
+  let found = null;
+  for (const s of (await res.json()).sources || []) {
+    if (s.name !== name || (s.spec ?? 'gtfs') !== 'gtfs' || !['http', 'url'].includes(s.type) || typeof s.url !== 'string') continue;
+    const skip = s.skip === true;
+    if (!found || (found.skip && !skip)) found = { url: s.url, skip };
+  }
+  return found && !found.skip ? found.url : null;
+}
+
 /** Stops matching a text. */
 export async function searchStops(text) {
   const url = `${API}/api/v1/geocode?${new URLSearchParams({ text, type: 'STOP' })}`;

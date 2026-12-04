@@ -186,6 +186,14 @@ order. The app draws these offsets as they are. The HexaTransit server
 computes the same offsets for the Transitous paths it serves to the app
 (`bundleSlots` in its `src/proxy/shapes.ts`): keep both algorithms in step.
 
+The same generation from the GTFS (`--source gtfs`) is available in the web
+editor (Shapes tab, *Generate the paths from the GTFS of the network*):
+`gtfs_shapes.php` downloads the feeds of `transitous.json` on the server (only
+feeds of the Transitous list, kept 12 h) and returns the raw shapes of the
+lines; the editor cleans them like the script (`editor/src/shapes-gen.js`:
+keep both in step). If the server cannot get a feed, the contributor
+downloads its GTFS and chooses the .zip, which is read in the browser.
+
 Lines missing from the source keep their existing path, so you can draw the
 remaining ones by hand (e.g. with [geojson.io](https://geojson.io)) and add
 them to the file. Paths are simplified to ~10 m
@@ -278,8 +286,9 @@ and opens the pull request for you. The usual checks (including the app conformi
 - Shapes: click a line to edit its path (replace it, add or remove segments, simplify it, or revert it to the
   repository's version), add a path to a line that has none, or import several lines at once from a GeoJSON
   (drawn with [geojson.io](https://geojson.io), for example). Paths are simplified to about 10 m, previewed and
-  checked, and `"shapes"` is declared in `trafic.json` if needed. Very large networks are better generated with
-  `generate_line_shapes.py`.
+  checked, and `"shapes"` is declared in `trafic.json` if needed. *Generate the paths from the GTFS of the network*
+  draws every line from the shapes of its Transitous feeds, like `generate_line_shapes.py --source gtfs` (buses left
+  out by default); the IDFM source stays in the script.
 - Network identity: name, city, logo and alerts URL of a network (the header of its `trafic.json`; only the
   changed lines appear in the pull request).
 - Map editor: "Edit points on a map" on a line shows it over a map: drag a point to move it, click or drag a handle

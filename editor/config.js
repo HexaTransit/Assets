@@ -9,6 +9,9 @@ export const CONFIG = {
   // Endpoint that exchanges the OAuth code for a token: token.php (same server)
   // or the address of the Cloudflare Worker + /token. See editor/README.md.
   tokenUrl: 'token.php',
+  // Relay that downloads the GTFS of a Transitous feed and returns the shapes of some lines (Shapes tab,
+  // "Generate from the GTFS"). Same server as the editor: allowed by connect-src 'self'.
+  gtfsShapesUrl: '../gtfs_shapes.php',
   // Background of the map editor (Shapes tab). The tile server must be allowed by img-src in index.html.
   // The default is the OpenStreetMap standard layer: light, interactive use only (see its tile usage policy).
   tiles: {

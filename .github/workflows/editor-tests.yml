@@ -45,7 +45,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
           failed=0
-          for t in map-edit line-tools drafts-routes submit-pr countries-rename alerts; do
+          for t in map-edit line-tools generate-shapes drafts-routes submit-pr countries-rename alerts; do
             echo "::group::$t"
             # one retry: a browser test can hit a slow runner
             node "$t.mjs" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/shots" || { echo "retrying $t"; node "$t.mjs" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/shots"; } || failed=1
