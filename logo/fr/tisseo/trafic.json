@@ -7,7 +7,13 @@
   "lines": [
     [
       {
-        "transportLogo": "assets/icons/transportMode/metro_white.png"
+        "transportLogo": "assets/icons/transportMode/metro_white.png",
+        "title": {
+          "en": "Metro",
+          "fr": "Métro",
+          "de": "U-Bahn"
+        },
+        "logo": "operators/Metro.png"
       },
       {
         "lineId": "line:61",
@@ -22,7 +28,9 @@
     ],
     [
       {
-        "transportLogo": "assets/icons/transportMode/cable_white.png"
+        "transportLogo": "assets/icons/transportMode/cable_white.png",
+        "title": "Téléo",
+        "logo": "operators/Teleo.png"
       },
       {
         "lineId": "line:204",
@@ -32,7 +40,13 @@
     ],
     [
       {
-        "transportLogo": "assets/icons/transportMode/tram_white.png"
+        "transportLogo": "assets/icons/transportMode/tram_white.png",
+        "title": {
+          "en": "Tram",
+          "fr": "Tram",
+          "de": "Straßenbahn"
+        },
+        "logo": "operators/Tram.png"
       },
       {
         "lineId": "line:68",
@@ -42,7 +56,9 @@
     ],
     [
       {
-        "transportLogo": "assets/icons/transportMode/bus_white.png"
+        "transportLogo": "assets/icons/transportMode/bus_white.png",
+        "title": "Linéo",
+        "logo": "operators/Lineo.png"
       },
       {
         "lineId": "line:144",
@@ -112,17 +128,18 @@
     ],
     [
       {
-        "transportLogo": "assets/icons/transportMode/bus_white.png"
+        "transportLogo": "assets/icons/transportMode/bus_white.png",
+        "title": {
+          "en": "Shuttles",
+          "fr": "Navettes",
+          "de": "Pendelbusse"
+        },
+        "logo": "operators/bus.png"
       },
       {
         "lineId": "line:99",
         "lineName": "Navette Aéroport",
         "lineLogo": "bus/AERO.png"
-      },
-      {
-        "lineId": "line:268",
-        "lineName": "Navette Access",
-        "lineLogo": "bus/NVACC.png"
       },
       {
         "lineId": "line:108",
@@ -137,7 +154,29 @@
     ],
     [
       {
-        "transportLogo": "assets/icons/transportMode/bus_white.png"
+        "transportLogo": "assets/icons/transportMode/bus_white.png",
+        "title": {
+          "en": "Replacement buses",
+          "fr": "Bus Relais",
+          "de": "Ersatzbusse"
+        },
+        "logo": "operators/Relais.png"
+      },
+      {
+        "lineId": "line:213",
+        "lineName": "T1p",
+        "lineLogo": "bus/T1p.png"
+      },
+      {
+        "lineId": "line:228",
+        "lineName": "Bp",
+        "lineLogo": "bus/Bp.png"
+      }
+    ],
+    [
+      {
+        "transportLogo": "assets/icons/transportMode/bus_white.png",
+        "logo": "operators/bus.png"
       },
       {
         "lineId": "line:142",
