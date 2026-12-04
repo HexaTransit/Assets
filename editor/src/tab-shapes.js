@@ -53,6 +53,7 @@ export function renderShapesTab(root, ctx) {
   if (state.groups) s.ids = lineIdsOf(state.groups); // lines added or renamed in the Alerts tab
 
   const featureOf = (id) => s.features.find((f) => String(f.props.lineId) === String(id));
+  const feeds = state.feeds || [];
   const routed = takeRouteLine();
   if (routed) { selected = routed; activeSeg = 0; mapMode = false; }
   const summary = h('p', { class: 'list-summary' });
