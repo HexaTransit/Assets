@@ -184,7 +184,8 @@ tr.selected td { background: var(--accent-soft); }
 tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .missing { margin-top: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; }
 .missing summary { cursor: pointer; font-weight: 500; }
-.missing li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.missing li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.missing-actions { display: inline-flex; gap: 4px; align-items: center; flex-shrink: 0; }
 
 .editor-col { position: sticky; top: 8px; align-self: start; max-height: calc(100vh - 16px); overflow: auto; min-width: 0; }
 .line-editor { margin: 0; padding: 14px 16px; display: grid; gap: 12px; }

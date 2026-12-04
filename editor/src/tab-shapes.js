@@ -117,14 +117,16 @@ export function renderShapesTab(root, ctx) {
       h('summary', {}, `${missing.length} line(s) without a path`),
       h('ul', { class: 'plain' }, missing.map(([id, name]) => h('li', {},
         h('span', {}, `${name || '?'} `, h('code', {}, id)),
-        h('button', { type: 'button', class: 'small', onclick: () => { selected = id; activeSeg = 0; draw(); editorCard.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); } },
-          icon('plus', 14), 'Add a path'),
-        feeds.length ? h('button', { type: 'button', class: 'small ghost', title: 'Generate from GTFS',
-            onclick: async (e) => { generateLinePath(e.target, id, onApplied); } },
-          icon('download', 14), 'Generate') : null)))));
+        h('span', { class: 'missing-actions' },
+          h('button', { type: 'button', class: 'small', title: 'Edit manually',
+            onclick: () => { selected = id; activeSeg = 0; draw(); editorCard.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); } },
+            icon('plus', 14), 'Add'),
+          feeds.length ? h('button', { type: 'button', class: 'small ghost', title: 'Generate from GTFS',
+              onclick: async (e) => { generateLinePath(e.target, id); } },
+            icon('download', 14)) : null))))));
   };
 
-  const generateLinePath = async (btn, lineId, callback) => {
+  const generateLinePath = async (btn, lineId) => {
     if (!feeds.length) return;
     const say = (text) => { btn.textContent = text; btn.disabled = true; };
     try {
@@ -132,7 +134,7 @@ export function renderShapesTab(root, ctx) {
       const color = out.color || '';
       setLinePath(s.features, lineId, out.path, { mode: 'replace', tolerance: TOLERANCE_M, name: s.ids.get(lineId) || '', color });
       notify();
-      callback();
+      draw();
       say('✓ done');
       setTimeout(() => { btn.textContent = 'Generate'; btn.disabled = false; }, 3000);
     } catch (e) {
@@ -235,19 +237,13 @@ export function renderShapesTab(root, ctx) {
 
     return h('div', { class: 'tools' },
       h('div', { class: 'tool-group' },
-        h('h4', {}, 'Generate from GTFS'),
-        feeds.length
-          ? h('button', {
-              type: 'button',
-              class: 'primary small',
-            onclick: async (e) => { generateLinePath(e.target, selected, onApplied); } },
-              icon('download', 16), `Generate from ${feeds.length === 1 ? 'the feed' : 'the feeds'}`)
-          : h('span', { class: 'hint' }, 'No Transitous feed available.')),
-      h('div', { class: 'tool-group' },
         h('h4', {}, 'Replace or extend the path'),
         h('div', { class: 'row' },
           h('button', { type: 'button', onclick: () => pick('replace') }, icon('upload', 16), f ? 'Replace the path…' : 'Import a path…'),
-          f ? h('button', { type: 'button', onclick: () => pick('append') }, icon('plus', 16), 'Add segments…') : null, file),
+          f ? h('button', { type: 'button', onclick: () => pick('append') }, icon('plus', 16), 'Add segments…') : null, file,
+          feeds.length ? h('button', { type: 'button', class: 'primary small', title: 'Generate path from the GTFS feed',
+              onclick: async (e) => { generateLinePath(e.target, selected); } },
+            icon('download', 16), 'Generate') : null),
         h('details', {}, h('summary', {}, 'or paste GeoJSON'),
           paste,
           h('div', { class: 'row' },
