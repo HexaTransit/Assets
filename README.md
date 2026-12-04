@@ -182,9 +182,9 @@ side by side (e.g. RER A and D in the Châtelet – Gare de Lyon tunnel):
 each line gets `"slots"`, one encoded list per path giving, for every point,
 its offset in line widths (positive = left of the drawing direction,
 encoded like a 1D polyline in tenths). Lines are ranked in `trafic.json`
-order. The app draws these offsets as they are, and computes them itself
-(same algorithm, `bundleSlots` in `lib/utils/route_shapes.dart`) for
-v1 files and for Transitous paths: keep both algorithms in step.
+order. The app draws these offsets as they are. The HexaTransit server
+computes the same offsets for the Transitous paths it serves to the app
+(`bundleSlots` in its `src/proxy/shapes.ts`): keep both algorithms in step.
 
 Lines missing from the source keep their existing path, so you can draw the
 remaining ones by hand (e.g. with [geojson.io](https://geojson.io)) and add

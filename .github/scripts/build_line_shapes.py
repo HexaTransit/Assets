@@ -23,8 +23,8 @@ seraient dessinées l'une sur l'autre. Chaque point de `paths[i]` reçoit dans
 pour deux lignes ; −1, 0, +1 pour trois… L'app décale chaque point d'autant
 de largeurs de ligne à l'écran (en pixels : l'écart reste lisible à tous les
 zooms). Valeurs en dixièmes, encodées comme une polyligne à une dimension
-(différences successives). Voir `bundle_slots` ; l'app applique le même
-algorithme aux tracés de Transitous (lib/utils/route_shapes.dart).
+(différences successives). Voir `bundle_slots` ; le serveur HexaTransit
+applique le même algorithme aux tracés de Transitous (src/proxy/shapes.ts).
 Une app qui ne connaît pas `slots` l'ignore et dessine les tracés à plat.
 
 trafic.php publie le .min.json à la place du .geojson quand il existe.
@@ -69,7 +69,7 @@ def encode_values(values):
 
 
 # ---- Lignes côte à côte -------------------------------------------------------------
-# Même algorithme que `bundleSlots` dans l'app (lib/utils/route_shapes.dart) :
+# Même algorithme que `bundleSlots` du serveur HexaTransit (src/proxy/shapes.ts) :
 # garder les deux en phase.
 
 STEP_M = 15.0        # échantillonnage des tracés
