@@ -8,7 +8,7 @@ import {
   countPoints, edited, featureChanged, featureLengthKm, guessLineId, isColor, lineLengthKm, parseImport,
   removeSegment, revertFeature, setLinePath, simplifyFeature,
 } from './shapes.js';
-import { applyGenerated, fetchFeedShapes, fileShapes, linesToDraw, mergeFound, modesOf } from './shapes-gen.js';
+import { applyGenerated, fetchFeedShapes, fileShapes, generateSingleLinePath, linesToDraw, mergeFound, modesOf, TOLERANCE_M } from './shapes-gen.js';
 import { feedUrl } from './transitous.js';
 import { CONFIG } from '../config.js';
 
@@ -117,7 +117,27 @@ export function renderShapesTab(root, ctx) {
       h('ul', { class: 'plain' }, missing.map(([id, name]) => h('li', {},
         h('span', {}, `${name || '?'} `, h('code', {}, id)),
         h('button', { type: 'button', class: 'small', onclick: () => { selected = id; activeSeg = 0; draw(); editorCard.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); } },
-          icon('plus', 14), 'Add a path'))))));
+          icon('plus', 14), 'Add a path'),
+        feeds.length ? h('button', { type: 'button', class: 'small ghost', title: 'Generate from GTFS',
+            onclick: async (e) => { generateLinePath(e.target, id, onApplied); } },
+          icon('download', 14), 'Generate'))))));
+  };
+
+  const generateLinePath = async (btn, lineId, callback) => {
+    if (!feeds.length) return;
+    const say = (text) => { btn.textContent = text; btn.disabled = true; };
+    try {
+      const out = await generateSingleLinePath(lineId, feeds);
+      const color = out.color || '';
+      setLinePath(s.features, lineId, out.path, { mode: 'replace', tolerance: TOLERANCE_M, name: s.ids.get(lineId) || '', color });
+      notify();
+      callback();
+      say('✓ done');
+      setTimeout(() => { btn.textContent = 'Generate'; btn.disabled = false; }, 3000);
+    } catch (e) {
+      say(e.message || 'failed');
+      setTimeout(() => { btn.textContent = 'Generate'; btn.disabled = false; }, 4000);
+    }
   };
 
   // ---- The editor of the selected line ----
@@ -213,6 +233,15 @@ export function renderShapesTab(root, ctx) {
     const pick = (m) => { mode = m; file.click(); };
 
     return h('div', { class: 'tools' },
+      h('div', { class: 'tool-group' },
+        h('h4', {}, 'Generate from GTFS'),
+        feeds.length
+          ? h('button', {
+              type: 'button',
+              class: 'primary small',
+            onclick: async (e) => { generateLinePath(e.target, selected, onApplied); } },
+              icon('download', 16), `Generate from ${feeds.length === 1 ? 'the feed' : 'the feeds'}`)
+          : h('span', { class: 'hint' }, 'No Transitous feed available.')),
       h('div', { class: 'tool-group' },
         h('h4', {}, 'Replace or extend the path'),
         h('div', { class: 'row' },

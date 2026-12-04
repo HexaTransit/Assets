@@ -399,6 +399,38 @@ export function linesToDraw(groups, { existing = new Set(), addMissing = true, s
   return lines;
 }
 
+/**
+ * Fetches the shapes of a single route (the line's route_id) from the feeds.
+ * Tries each feed in turn until one succeeds, then returns the cleaned path.
+ * Throws an Error with `url` when none of the feeds succeed.
+ * `feeds`: list of feed ids ("fr-xxx"), or null to skip server-side fetch.
+ */
+export async function generateSingleLinePath(lineId, feeds) {
+  const wanted = [lineId];
+  for (const feed of feeds || []) {
+    try {
+      const out = await fetchFeedShapes(CONFIG.gtfsShapesUrl, feed, wanted);
+      const found = mergeFound(new Map(), out);
+      const raw = found.get(lineId);
+      if (raw?.shapes?.length) {
+        const path = clean(raw.shapes, { routes: true });
+        if (path.length) return { path, color: raw.color };
+      }
+    } catch { /* try the next feed */ }
+  }
+  if (!feeds?.length) throw Object.assign(new Error('This network has no Transitous feed (transitous.json)'), { url: null });
+  // Gather all the feed URLs for the file-picker fallback
+  const { feedUrl } = await import('./transitous.js');
+  const urls = [];
+  for (const feed of feeds) {
+    try {
+      const url = await feedUrl(feed);
+      if (url) urls.push({ feed, url });
+    } catch {}
+  }
+  throw Object.assign(new Error('No shape found for this line in any of the feeds'), { url: urls.length ? urls : null });
+}
+
 // ---- Sources -------------------------------------------------------------------
 
 /** Raw shapes of a Transitous feed, through gtfs_shapes.php. Throws an Error with `url` (the GTFS) when it fails. */
