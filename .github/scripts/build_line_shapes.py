@@ -73,8 +73,10 @@ def encode_values(values):
 # garder les deux en phase.
 
 STEP_M = 15.0        # échantillonnage des tracés
-RADIUS_M = 25.0      # deux lignes à moins de cette distance partagent un couloir
+RADIUS_M = 50.0      # deux lignes à moins de cette distance partagent un couloir (voies d'une même gare comprises)
 PARALLEL = 0.9       # … si elles vont dans la même direction (|cos| ≥ 0,9)
+STICKY = 0.25        # préférence pour l'axe déjà suivi (distance² comptée au quart)
+SAME_M = 25.0        # variante d'une ligne à moins de cette distance d'une autre : un seul trait
 SMOOTH = 4           # lissage : moyenne glissante sur ±4 échantillons, deux fois
 SLOT_M = 20.0        # poids d'une largeur de ligne pour la simplification
 TOLERANCE_M = 4.0    # tolérance de la simplification (position et décalage)
@@ -147,21 +149,69 @@ def _simplify3(pts, tol):
     return [i for i, k in enumerate(keep) if k]
 
 
+def _cell(x, y):
+    return (math.floor(x / RADIUS_M), math.floor(y / RADIUS_M))
+
+
+def _dedupe(paths):
+    """Variantes d'une même ligne réunies : les tracés (rééchantillonnés) du
+    plus long au plus court, chacun réduit à ses parties que les précédents
+    ne couvrent pas déjà (à moins de SAME_M, dans un sens ou dans l'autre)."""
+    kept, grid, r2 = [], {}, SAME_M * SAME_M
+    for xy in sorted(paths, key=len, reverse=True):
+        dirs = _directions(xy)
+        covered = []
+        for (x, y), (dx, dy) in zip(xy, dirs):
+            cx, cy = _cell(x, y)
+            hit = False
+            for gx in (cx - 1, cx, cx + 1):
+                for gy in (cy - 1, cy, cy + 1):
+                    for mx, my, mdx, mdy in grid.get((gx, gy), ()):
+                        if (mx - x) ** 2 + (my - y) ** 2 <= r2 and abs(mdx * dx + mdy * dy) >= PARALLEL:
+                            hit = True
+                            break
+                    if hit:
+                        break
+                if hit:
+                    break
+            covered.append(hit)
+        # Parties libres, prolongées d'un point de chaque côté pour rester reliées ;
+        # moins de trois échantillons (≈ 30 m) : bout de raccord, écarté
+        start = -1
+        for i in range(len(xy) + 1):
+            free = i < len(xy) and not covered[i]
+            if free and start < 0:
+                start = i
+            if not free and start >= 0:
+                part = xy[max(0, start - 1):min(len(xy), i + 1)]
+                if len(part) >= 3:
+                    kept.append(part)
+                start = -1
+        for (x, y), (dx, dy), c in zip(xy, dirs, covered):
+            if not c:
+                grid.setdefault(_cell(x, y), []).append((x, y, dx, dy))
+    return kept
+
+
 def bundle_slots(lines):
     """[(clé, [[(lat, lon), …], …]), …] dans l'ordre voulu de gauche à droite
     -> pour chaque ligne, [([(lat, lon), …], [slot, …]), …] : les tracés
-    rééchantillonnés puis simplifiés, et le décalage de chaque point.
+    rééchantillonnés, recalés puis simplifiés, et le décalage de chaque point.
+    Même algorithme que `bundleSlots` du serveur HexaTransit
+    (src/proxy/shapes.ts) :
 
-    1. Chaque tracé est échantillonné tous les STEP_M mètres.
-    2. Autour de chaque échantillon, les autres lignes à moins de RADIUS_M qui
-       vont dans la même direction forment son couloir. Les lignes du couloir
-       sont rangées dans l'ordre donné ; la ligne prend sa place : rang −
-       (n − 1) / 2. Le sens compte : la référence est la première ligne du
-       couloir, et une ligne parcourue dans l'autre sens inverse son
-       décalage, pour se retrouver du même côté à l'écran.
-    3. Le décalage est lissé le long du tracé (les lignes s'écartent et se
-       rejoignent progressivement), puis le tracé est simplifié en gardant
-       les points où le décalage change.
+    1. Les variantes d'une même ligne sont réunies (`_dedupe`).
+    2. Axes des couloirs : les lignes sont prises dans l'ordre ; chaque point
+       se cale sur le point d'axe le plus proche déjà posé par une ligne
+       précédente (à moins de RADIUS_M, même direction ou inverse ; l'axe
+       suivi au point précédent est préféré), sinon il devient lui-même un
+       point d'axe. Calées sur un même axe, les lignes d'un couloir restent
+       parallèles au lieu de se croiser sans cesse.
+    3. Sur chaque point d'axe, les lignes qui y passent prennent leur place
+       dans l'ordre donné : rang − (n − 1) / 2, du côté de la direction de
+       l'axe (une ligne parcourue dans l'autre sens inverse son décalage).
+    4. Recalage et places sont lissés le long du tracé, puis le tracé est
+       simplifié en gardant les points où le décalage change.
     """
     all_pts = [p for _, paths in lines for path in paths for p in path]
     if not all_pts:
@@ -169,48 +219,64 @@ def bundle_slots(lines):
     lat0 = math.radians(sum(p[0] for p in all_pts) / len(all_pts))
     kx = EARTH_M * math.cos(lat0)
 
-    samples = []  # par ligne, par tracé : (xy, dirs)
-    grid = {}
-    for li, (_, paths) in enumerate(lines):
-        per_line = []
-        for path in paths:
-            xy = _resample([(lon * kx, lat * EARTH_M) for lat, lon in path], STEP_M)
-            dirs = _directions(xy)
-            for (x, y), d in zip(xy, dirs):
-                grid.setdefault((int(x // RADIUS_M), int(y // RADIUS_M)), []).append((li, x, y, d))
-            per_line.append((xy, dirs))
-        samples.append(per_line)
+    samples = []
+    for _, paths in lines:
+        xys = [_resample([(lon * kx, lat * EARTH_M) for lat, lon in path], STEP_M)
+               for path in paths if len(path) >= 2]
+        samples.append([(xy, _directions(xy)) for xy in _dedupe(xys)])
 
-    out = []
+    axis = []   # [x, y, dx, dy, lignes, propriétaire]
+    grid = {}
     r2 = RADIUS_M * RADIUS_M
+    snapped = []
     for li, per_line in enumerate(samples):
-        result = []
-        for xy, dirs in per_line:
-            raw = []
+        per_path = []
+        for pi, (xy, dirs) in enumerate(per_line):
+            found, previous = [], None
             for (x, y), (dx, dy) in zip(xy, dirs):
-                near = {}  # ligne -> (distance², produit scalaire)
-                cx, cy = int(x // RADIUS_M), int(y // RADIUS_M)
+                cx, cy = _cell(x, y)
+                best, best_score = -1, r2
                 for gx in (cx - 1, cx, cx + 1):
                     for gy in (cy - 1, cy, cy + 1):
-                        for mj, mx, my, (mdx, mdy) in grid.get((gx, gy), ()):
-                            if mj == li:
+                        for a in grid.get((gx, gy), ()):
+                            ax, ay, adx, ady, _, owner = axis[a]
+                            d2 = (ax - x) ** 2 + (ay - y) ** 2
+                            if d2 > r2:
                                 continue
-                            d2 = (mx - x) ** 2 + (my - y) ** 2
-                            dot = dx * mdx + dy * mdy
-                            if d2 <= r2 and abs(dot) >= PARALLEL and d2 < near.get(mj, (r2 + 1, 0))[0]:
-                                near[mj] = (d2, dot)
-                if not near:
-                    raw.append(0.0)
-                    continue
-                bundle = sorted([li, *near])
+                            score = d2 * STICKY if owner == previous else d2
+                            if score <= best_score and abs(adx * dx + ady * dy) >= PARALLEL:
+                                best, best_score = a, score
+                previous = axis[best][5] if best >= 0 else None
+                found.append(best)
+            ids = []
+            for a, (x, y), (dx, dy) in zip(found, xy, dirs):
+                if a < 0:
+                    axis.append([x, y, dx, dy, set(), (li, pi)])
+                    a = len(axis) - 1
+                    grid.setdefault(_cell(x, y), []).append(a)
+                axis[a][4].add(li)
+                ids.append(a)
+            per_path.append(ids)
+        snapped.append(per_path)
+
+    out = []
+    for li, per_line in enumerate(samples):
+        result = []
+        for (xy, dirs), ids in zip(per_line, snapped[li]):
+            ox, oy, raw = [], [], []
+            for (x, y), (dx, dy), a in zip(xy, dirs, ids):
+                ax, ay, adx, ady, members, _ = axis[a]
+                ox.append(ax - x)
+                oy.append(ay - y)
+                bundle = sorted(members)
                 rank = bundle.index(li) - (len(bundle) - 1) / 2
-                ref = bundle[0]
-                sign = 1.0 if ref == li or near[ref][1] >= 0 else -1.0
-                raw.append(rank * sign)
+                raw.append(rank if adx * dx + ady * dy >= 0 else -rank)
+            mx = _smooth(_smooth(ox, SMOOTH), SMOOTH)
+            my = _smooth(_smooth(oy, SMOOTH), SMOOTH)
             slots = _smooth(_smooth(raw, SMOOTH), SMOOTH)
-            pts3 = [(x, y, s * SLOT_M) for (x, y), s in zip(xy, slots)]
-            keep = _simplify3(pts3, TOLERANCE_M)
-            result.append(([(xy[i][1] / EARTH_M, xy[i][0] / kx) for i in keep],
+            moved = [(x + mx[i], y + my[i]) for i, (x, y) in enumerate(xy)]
+            keep = _simplify3([(x, y, s * SLOT_M) for (x, y), s in zip(moved, slots)], TOLERANCE_M)
+            result.append(([(moved[i][1] / EARTH_M, moved[i][0] / kx) for i in keep],
                            [slots[i] for i in keep]))
         out.append(result)
     return out
