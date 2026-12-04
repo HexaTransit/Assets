@@ -177,6 +177,15 @@ deployment, `build_line_shapes.py` turns each `shapes.geojson` into a compact
 `shapes.min.json` (Google encoded polylines, not versioned), which
 `trafic.php` publishes instead: ~40 KB transferred for the whole IDF.
 
+Format v2 of `shapes.min.json` also places lines that share a corridor
+side by side (e.g. RER A and D in the Châtelet – Gare de Lyon tunnel):
+each line gets `"slots"`, one encoded list per path giving, for every point,
+its offset in line widths (positive = left of the drawing direction,
+encoded like a 1D polyline in tenths). Lines are ranked in `trafic.json`
+order. The app draws these offsets as they are, and computes them itself
+(same algorithm, `bundleSlots` in `lib/utils/route_shapes.dart`) for
+v1 files and for Transitous paths: keep both algorithms in step.
+
 Lines missing from the source keep their existing path, so you can draw the
 remaining ones by hand (e.g. with [geojson.io](https://geojson.io)) and add
 them to the file. Paths are simplified to ~10 m
