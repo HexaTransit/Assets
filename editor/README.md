@@ -89,7 +89,7 @@ status of `app-conformity-run.yml`) and the comment of that workflow, which the 
 - `src/gtfs.js` does the same from a .zip chosen by the contributor when the relay fails (zip read with `DecompressionStream`,
   CSV streamed: shapes.txt is never held whole in memory).
 - `src/shapes-gen.js` is a port of `clean()` of `generate_line_shapes.py` (merge of the variants, Douglas-Peucker at 10 m,
-  redundant parallel pieces removed, hanging ends reconnected) and of its choice of lines (those that have a path, plus the
+  directions merged by `cover()`, redundant parallel pieces removed, hanging ends reconnected) and of its choice of lines (those that have a path, plus the
   lines without one when asked): it gives the same output, keep both in step.
 
 ## Images, countries, renames

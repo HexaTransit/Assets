@@ -175,9 +175,13 @@ python .github/scripts/generate_line_shapes.py --network fr-idf --source idfm
   to leave out (`--skip-mode none` draws every line).
 
 The generator merges the overlapping variants of a line (directions,
-branches) into a single network of paths, so the file stays light. Pieces
-that run a few metres along a kept one are removed, and the ends they used to
-join are reconnected (`_stitch`), so the paths have no gap. At
+branches) into a single network of paths, so the file stays light. With
+`--source gtfs`, each shape is a whole route: the longest is kept in one
+piece and the others only where they leave it by more than 15 m (`_cover`),
+so the two directions of a line on parallel lanes do not take turns piece by
+piece (each joint shifts the line in the side-by-side drawing of the app).
+Pieces that run a few metres along a kept one are removed, and the ends they
+used to join are reconnected (`_stitch`), so the paths have no gap. At
 deployment, `build_line_shapes.py` turns each `shapes.geojson` into a compact
 `shapes.min.json` (Google encoded polylines, not versioned), which
 `trafic.php` publishes instead: ~40 KB transferred for the whole IDF.

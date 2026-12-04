@@ -260,8 +260,97 @@ export function stitch(kept, paths, joinM, snapM = 80) {
   return out;
 }
 
-/** Deduplicates, glues, simplifies and rounds the polylines of a line, then removes the redundant pieces. */
-export function clean(lines) {
+/**
+ * Merges the routes of a line (shapes of a GTFS, each in one piece): the longest is kept whole, and of the next
+ * ones only the stretches farther than tolM from what is kept (one-way street, branch, terminus), of minRun points
+ * (~10 m each) at least, hooked at both ends to the closest point of the kept path. Otherwise the two directions of a
+ * line, on parallel lanes a few metres apart, take turns piece by piece: as many joints where the app, which draws the
+ * lines side by side, shifts the line by one slot. Port of _cover of the script.
+ */
+export function cover(input, tolM = 15, minRun = 3) {
+  const routes = input.filter((r) => r.length >= 2);
+  if (!routes.length) return routes;
+  const kx = 111320 * Math.cos((routes[0][0][1] * Math.PI) / 180);
+  const ky = 111320;
+  const xy = (p) => [p[0] * kx, p[1] * ky];
+  const lonlat = (q) => [round(q[0] / kx), round(q[1] / ky)];
+  const length = (route) => {
+    const pts = route.map(xy);
+    let sum = 0;
+    for (let i = 1; i < pts.length; i++) sum += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    return sum;
+  };
+  const samples = (route) => {
+    const out = [];
+    for (let s = 1; s < route.length; s++) {
+      const [ax, ay] = xy(route[s - 1]); const [bx, by] = xy(route[s]);
+      const n = Math.max(1, Math.floor(Math.hypot(bx - ax, by - ay) / 10));
+      for (let k = 0; k < n; k++) out.push([ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n]);
+    }
+    out.push(xy(route.at(-1)));
+    return out;
+  };
+  const cell = tolM * 2;
+  const grid = new Map();
+  const add = (path) => {
+    const pts = path.map(xy);
+    for (let s = 1; s < pts.length; s++) {
+      const a = pts[s - 1]; const b = pts[s];
+      for (let i = Math.floor(Math.min(a[0], b[0]) / cell) - 1; i < Math.floor(Math.max(a[0], b[0]) / cell) + 2; i++) {
+        for (let j = Math.floor(Math.min(a[1], b[1]) / cell) - 1; j < Math.floor(Math.max(a[1], b[1]) / cell) + 2; j++) {
+          const key = `${i},${j}`;
+          if (!grid.has(key)) grid.set(key, []);
+          grid.get(key).push([a, b]);
+        }
+      }
+    }
+  };
+  const nearest = (x, y) => {
+    let best = tolM; let out = null;
+    for (const [a, b] of grid.get(`${Math.floor(x / cell)},${Math.floor(y / cell)}`) || []) {
+      const dx = b[0] - a[0]; const dy = b[1] - a[1];
+      const n = dx * dx + dy * dy;
+      const t = n === 0 ? 0 : Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / n));
+      const d = Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
+      if (d <= best) { best = d; out = [a[0] + t * dx, a[1] + t * dy]; }
+    }
+    return out;
+  };
+  const kept = [];
+  const sorted = routes.map((r) => ({ r, len: length(r) })).sort((a, b) => b.len - a.len).map((x) => x.r);
+  for (const route of sorted) {
+    if (!kept.length) { kept.push(route.map((p) => [...p])); add(route); continue; }
+    const pts = samples(route);
+    const snap = pts.map(([x, y]) => nearest(x, y)); // null: far from the kept path
+    const pieces = [];
+    let i = 0;
+    while (i < pts.length) {
+      if (snap[i] !== null) { i++; continue; }
+      let j = i;
+      while (j + 1 < pts.length && snap[j + 1] === null) j++;
+      if (j - i + 1 >= minRun) {
+        const run = [...(i ? [snap[i - 1]] : []), ...pts.slice(i, j + 1), ...(j + 1 < pts.length ? [snap[j + 1]] : [])];
+        const piece = [];
+        for (const q of run) {
+          const p = lonlat(q);
+          const last = piece.at(-1);
+          if (!last || last[0] !== p[0] || last[1] !== p[1]) piece.push(p);
+        }
+        if (piece.length >= 2) pieces.push(piece);
+      }
+      i = j + 1;
+    }
+    for (const piece of pieces) { kept.push(piece); add(piece); }
+  }
+  return kept;
+}
+
+/**
+ * Deduplicates, glues, simplifies and rounds the polylines of a line, then removes the redundant pieces.
+ * `routes`: the polylines are whole routes (shapes of a GTFS), merged first by cover().
+ */
+export function clean(input, { routes = false } = {}) {
+  const lines = routes ? cover(input) : input;
   const out = [];
   for (const chain of chains(lines)) {
     const pts = simplify(chain.map((p) => [...p]), TOLERANCE_M);
@@ -354,7 +443,7 @@ export async function applyGenerated(features, lines, found, onProgress = () => 
     const raw = found.get(lineId);
     if (!raw) continue;
     if (++n % 10 === 0) { onProgress(n); await new Promise((r) => setTimeout(r)); }
-    const path = clean(raw.shapes);
+    const path = clean(raw.shapes, { routes: true });
     if (!path.length) continue;
     let f = features.find((x) => String(x.props.lineId) === lineId);
     if (!f) {

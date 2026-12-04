@@ -16,6 +16,17 @@ test('clean() matches generate_line_shapes.py (fork, both directions, duplicate 
   assert.deepEqual(clean(raw), [[[2.3, 48.85], [2.311, 48.85002]], [[2.306, 48.85001], [2.306, 48.85], [2.313, 48.8556]]]);
 });
 
+test('clean(routes) keeps one direction whole and only where the other one leaves it (same output as the script)', () => {
+  // two directions on parallel lanes 3 m apart, the return one leaving by a one-way street 60 m away in the middle
+  const go = Array.from({ length: 11 }, (_, i) => [2.30 + i * 0.001, 48.85]);
+  const back = [...Array.from({ length: 4 }, (_, i) => [2.31 - i * 0.001, 48.85003]), [2.306, 48.8506], [2.305, 48.8506],
+    ...Array.from({ length: 5 }, (_, i) => [2.304 - i * 0.001, 48.85003])];
+  assert.deepEqual(clean([go, back], { routes: true }), [
+    [[2.3, 48.85003], [2.304, 48.85003], [2.305, 48.8506], [2.306, 48.8506], [2.307, 48.85003], [2.31, 48.85003]],
+    [[2.30406, 48.85006], [2.30694, 48.85006]],
+  ]);
+});
+
 test('stitch() closes the gap left by a removed piece, not a terminus (same output as _stitch of the script)', () => {
   const A = [[2.30, 48.85], [2.31, 48.85]];
   const C = [[2.3104, 48.8502], [2.32, 48.8502]];

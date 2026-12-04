@@ -660,9 +660,103 @@ def _stitch(kept, paths, join_m, snap_m=80):
     return out
 
 
-def clean(lines):
+def _cover(routes, tol_m=15, min_run=3):
+    """Réunit les itinéraires d'une ligne (shapes d'un GTFS : chacun d'un
+    seul tenant) : le plus long est gardé entier, et des suivants seulement
+    les passages à plus de tol_m du tracé déjà gardé (rue à sens unique,
+    branche, terminus), d'au moins min_run points (~10 m chacun), accrochés à
+    leurs deux bouts au point le plus proche du tracé gardé.
+
+    Sans cela, les deux sens d'une ligne, sur des voies parallèles à quelques
+    mètres, se relaient morceau par morceau (39 morceaux pour le TEOR T2 à
+    Rouen) : autant de raccords où l'app, qui place les lignes côte à côte,
+    décale la ligne d'un cran."""
+    routes = [r for r in routes if len(r) >= 2]
+    if not routes:
+        return routes
+    kx = 111_320 * math.cos(math.radians(routes[0][0][1]))
+    ky = 111_320
+
+    def xy(p):
+        return p[0] * kx, p[1] * ky
+
+    def lonlat(q):
+        return [round(q[0] / kx, DECIMALS), round(q[1] / ky, DECIMALS)]
+
+    def length(route):
+        pts = [xy(p) for p in route]
+        return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:]))
+
+    def samples(route):
+        """Points tous les ~10 m le long de l'itinéraire."""
+        out = []
+        for a, b in zip(route, route[1:]):
+            (ax, ay), (bx, by) = xy(a), xy(b)
+            n = max(1, int(math.hypot(bx - ax, by - ay) // 10))
+            out += [(ax + (bx - ax) * k / n, ay + (by - ay) * k / n) for k in range(n)]
+        return out + [xy(route[-1])]
+
+    cell = tol_m * 2
+    grid = defaultdict(list)
+
+    def add(path):
+        pts = [xy(p) for p in path]
+        for a, b in zip(pts, pts[1:]):
+            for i in range(int(min(a[0], b[0]) // cell) - 1, int(max(a[0], b[0]) // cell) + 2):
+                for j in range(int(min(a[1], b[1]) // cell) - 1, int(max(a[1], b[1]) // cell) + 2):
+                    grid[(i, j)].append((a, b))
+
+    def nearest(x, y):
+        best, out = tol_m, None
+        for a, b in grid.get((int(x // cell), int(y // cell)), ()):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            n = dx * dx + dy * dy
+            t = 0 if n == 0 else max(0.0, min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy) / n))
+            d = math.hypot(x - a[0] - t * dx, y - a[1] - t * dy)
+            if d <= best:
+                best, out = d, (a[0] + t * dx, a[1] + t * dy)
+        return out
+
+    kept = []
+    for route in sorted(routes, key=length, reverse=True):
+        if not kept:
+            kept.append([list(p) for p in route])
+            add(route)
+            continue
+        pts = samples(route)
+        snap = [nearest(x, y) for x, y in pts]  # None : loin du tracé gardé
+        pieces = []
+        i = 0
+        while i < len(pts):
+            if snap[i] is not None:
+                i += 1
+                continue
+            j = i
+            while j + 1 < len(pts) and snap[j + 1] is None:
+                j += 1
+            if j - i + 1 >= min_run:
+                run = ([snap[i - 1]] if i else []) + pts[i:j + 1] +                       ([snap[j + 1]] if j + 1 < len(pts) else [])
+                piece = []
+                for q in run:
+                    p = lonlat(q)
+                    if not piece or piece[-1] != p:
+                        piece.append(p)
+                if len(piece) >= 2:
+                    pieces.append(piece)
+            i = j + 1
+        for piece in pieces:
+            kept.append(piece)
+            add(piece)
+    return kept
+
+
+def clean(lines, routes=False):
     """Dédoublonne, recolle, simplifie et arrondit les polylignes d'une
-    ligne, puis retire les morceaux redondants."""
+    ligne, puis retire les morceaux redondants. routes : les polylignes sont
+    des itinéraires entiers (shapes d'un GTFS), réunis d'abord par _cover ;
+    sinon des tronçons (voies du réseau ferré d'IDF)."""
+    if routes:
+        lines = _cover(lines)
     out = []
     for chain in _chains(lines):
         pts = _simplify([list(p) for p in chain], TOLERANCE_M)
@@ -754,7 +848,7 @@ def main():
                 geom = prune_to_stops(geom, stops[line_id],
                                       max_link_m=MAX_LINK_M.get(modes.get(line_id))) or geom
             features.append({'type': 'Feature', 'properties': props,
-                             'geometry': {'type': 'MultiLineString', 'coordinates': clean(geom)}})
+                             'geometry': {'type': 'MultiLineString', 'coordinates': clean(geom, routes=args.source == 'gtfs')}})
         elif line_id in existing:
             features.append(existing[line_id])
         elif line_id in wanted:
