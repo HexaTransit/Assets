@@ -120,7 +120,7 @@ export function renderShapesTab(root, ctx) {
           icon('plus', 14), 'Add a path'),
         feeds.length ? h('button', { type: 'button', class: 'small ghost', title: 'Generate from GTFS',
             onclick: async (e) => { generateLinePath(e.target, id, onApplied); } },
-          icon('download', 14), 'Generate'))))));
+          icon('download', 14), 'Generate') : null)))));
   };
 
   const generateLinePath = async (btn, lineId, callback) => {
