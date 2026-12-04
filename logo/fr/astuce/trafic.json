@@ -4,6 +4,7 @@
   "city": "Rouen",
   "companyLogo": "astuce.png",
   "gtfsRTUrl": "https://gtfs.bus-tracker.fr/gtfs-rt/tcar/?tcar=1&tae=1&tni=1",
+  "shapes": "shapes.geojson",
   "lines": [
     [
       {
