@@ -52,12 +52,15 @@ let asked = null;
 await page.route('**/gtfs_shapes.php', async (route) => {
   asked = JSON.parse(route.request().postData());
   if (relay === 'ok') {
-    return route.fulfill({
-      status: 200, contentType: 'application/json',
-      body: JSON.stringify({ v: 1, feed: asked.feed, url: 'https://example.org/gtfs.zip', hasShapes: true, routes: {
+    const routes = asked.routes.length === 1 && asked.routes[0] === 'TCAR:95'
+      ? { 'TCAR:95': { color: null, shapes: [[[1.09, 49.44], [1.1, 49.44]]] } }
+      : {
         // the tram twice (both directions): one path once merged
         'TCAR:90': { color: '#e2001a', shapes: [tramPath, [...tramPath].reverse()] },
-      } }),
+      };
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ v: 1, feed: asked.feed, url: 'https://example.org/gtfs.zip', hasShapes: true, routes }),
     });
   }
   return route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'téléchargement du GTFS impossible (HTTP 503)', url: 'https://example.org/gtfs.zip' }) });
@@ -108,6 +111,16 @@ await page.waitForFunction(() => [...document.querySelectorAll('details.missing 
   .some((button) => button.closest('li').querySelector('.missing-status')?.textContent.includes('No shape found for this line in any of the feeds')));
 ok('single-line errors are shown beside the line after clicking the download icon',
   (await missingLine.locator('.missing-status').textContent()).includes('No shape found'));
+relay = 'ok';
+await generateMissing.locator('svg').evaluate((el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+await page.waitForFunction(async () => {
+  const S = await import('/editor/src/state.js');
+  return S.state.shapes.features.some((x) => x.props.lineId === 'TCAR:95');
+});
+ok('single-line generation fetches the configured relay and adds the path',
+  (await model()).t5 && asked.routes.length === 1 && asked.routes[0] === 'TCAR:95');
+await page.locator('tbody tr:has(button:has-text("TCAR:95")) button[aria-label="Delete the path"]').click();
+relay = 'fail';
 await page.locator('label:has-text("Also draw the lines without a path") input').check();
 await page.locator('label:has-text("bus (") input').check();
 await page.click('button:has-text("Generate from the Transitous feed")');

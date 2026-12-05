@@ -5,6 +5,7 @@
 // The raw shapes come from gtfs_shapes.php (the server downloads the feed of the
 // Transitous list), or from a GTFS archive chosen by the contributor (gtfs.js).
 
+import { CONFIG } from '../config.js';
 import { edited } from './shapes.js';
 import { extractShapes, gtfsColor } from './gtfs.js';
 import { isHeader } from './groups.js';
