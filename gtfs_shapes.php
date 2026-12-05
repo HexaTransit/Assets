@@ -211,6 +211,27 @@ function gs_extract(string $zipPath, array $wanted): array
     return ['hasShapes' => true, 'routes' => $routes];
 }
 
+/**
+ * Chargement du fichier de mapping pour un feed.
+ * Retourne ['line_id' => 'route_id', …] ou [] si le fichier n'existe pas.
+ */
+function gs_load_mapping(string $feedId): array
+{
+    $mapFile = __DIR__ . DIRECTORY_SEPARATOR . 'gtfs-mapping' . DIRECTORY_SEPARATOR . "$feedId.txt";
+    if (!is_file($mapFile)) return [];
+    $result = [];
+    $lines = explode("\n", file_get_contents($mapFile));
+    foreach ($lines as $line) {
+        $line = trim($line);
+        if ($line === '' || str_starts_with($line, '#')) continue;
+        $parts = preg_split('/\s+/', $line, 2);
+        if (count($parts) === 2 && $parts[0] !== '' && $parts[1] !== '') {
+            $result[$parts[0]] = $parts[1];
+        }
+    }
+    return $result;
+}
+
 // ---------------------------------------------------------------------------
 
 if (php_sapi_name() === 'cli') {
@@ -242,7 +263,31 @@ try {
         if ($url === null) gs_fail(404, "$feed : flux inconnu de Transitous (ou sans GTFS statique)");
         $zip = gs_download($url, $cacheDir);
     }
-    $out = gs_extract($zip, array_fill_keys($routes, true));
+    // Charger le mapping line_id → route_id (si disponible pour ce feed)
+    $mapping = gs_load_mapping($feed);
+
+    if ($mapping) {
+        // Les $routes sont des line_id : filtrer ceux qui ont un mapping
+        $routeIds = []; // route_id → line_id
+        foreach ($routes as $lid) {
+            if (isset($mapping[$lid])) {
+                $routeIds[$mapping[$lid]] = $lid;
+            }
+        }
+        if (!$routeIds) {
+            $missing = implode(', ', $routes);
+            gs_fail(400, "$feed : aucun des line_id fournis n'est dans le fichier de mapping ($missing)");
+        }
+        $out = gs_extract($zip, array_keys($routeIds));
+        // Remapper les résultats : clé route_id → clé line_id
+        $mapped = [];
+        foreach ($out['routes'] as $routeId => $data) {
+            $mapped[$routeIds[$routeId] ?? $routeId] = $data;
+        }
+        $out['routes'] = $mapped;
+    } else {
+        $out = gs_extract($zip, array_fill_keys($routes, true));
+    }
 } catch (Throwable $e) {
     gs_fail(502, "$feed : " . $e->getMessage(), $url);
 }
