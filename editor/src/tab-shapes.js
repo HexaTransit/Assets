@@ -122,7 +122,7 @@ export function renderShapesTab(root, ctx) {
             onclick: () => { selected = id; activeSeg = 0; draw(); editorCard.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); } },
             icon('plus', 14), 'Add'),
           feeds.length ? h('button', { type: 'button', class: 'small ghost', title: 'Generate from GTFS',
-              onclick: async (e) => { generateLinePath(e.target, id); } },
+              onclick: async (e) => { generateLinePath(e.currentTarget, id); } },
             icon('download', 14)) : null))))));
   };
 
@@ -242,7 +242,7 @@ export function renderShapesTab(root, ctx) {
           h('button', { type: 'button', onclick: () => pick('replace') }, icon('upload', 16), f ? 'Replace the path…' : 'Import a path…'),
           f ? h('button', { type: 'button', onclick: () => pick('append') }, icon('plus', 16), 'Add segments…') : null, file,
           feeds.length ? h('button', { type: 'button', class: 'primary small', title: 'Generate path from the GTFS feed',
-              onclick: async (e) => { generateLinePath(e.target, selected); } },
+              onclick: async (e) => { generateLinePath(e.currentTarget, selected); } },
             icon('download', 16), 'Generate') : null),
         h('details', {}, h('summary', {}, 'or paste GeoJSON'),
           paste,

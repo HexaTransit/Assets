@@ -99,6 +99,14 @@ await page.click('button:has-text("Cancel")');
 
 // 2. The relay fails: a GTFS chosen by hand, read in the browser (buses ticked this time)
 relay = 'fail';
+const missing = page.locator('details.missing').filter({ hasText: 'TCAR:95' });
+await missing.locator('summary').click();
+const missingLine = missing.locator('li').filter({ hasText: 'TCAR:95' });
+const generateMissing = missingLine.locator('button[title="Generate from GTFS"]');
+await generateMissing.locator('svg').evaluate((el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+await page.waitForFunction(() => [...document.querySelectorAll('details.missing button[title="Generate from GTFS"]')]
+  .some((button) => button.textContent.includes('No shape found for this line in any of the feeds')));
+ok('single-line errors are visible when clicking the download icon', (await generateMissing.textContent()).includes('No shape found'));
 await page.locator('label:has-text("Also draw the lines without a path") input').check();
 await page.locator('label:has-text("bus (") input').check();
 await page.click('button:has-text("Generate from the Transitous feed")');
