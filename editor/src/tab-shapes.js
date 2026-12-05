@@ -118,10 +118,10 @@ export function renderShapesTab(root, ctx) {
       h('ul', { class: 'plain' }, missing.map(([id, name]) => h('li', {},
         h('span', {}, `${name || '?'} `, h('code', {}, id)),
         h('span', { class: 'missing-actions' },
-          h('button', { type: 'button', class: 'small', title: 'Edit manually',
+          h('button', { type: 'button', class: 'small missing-add', title: 'Edit manually',
             onclick: () => { selected = id; activeSeg = 0; draw(); editorCard.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); } },
             icon('plus', 14), 'Add'),
-          feeds.length ? h('button', { type: 'button', class: 'small ghost', title: 'Generate from GTFS',
+          feeds.length ? h('button', { type: 'button', class: 'small ghost missing-generate', title: 'Generate from GTFS',
               onclick: async (e) => { generateLinePath(e.currentTarget, id); } },
             icon('download', 14)) : null))))));
   };

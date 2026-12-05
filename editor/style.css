@@ -184,8 +184,10 @@ tr.selected td { background: var(--accent-soft); }
 tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .missing { margin-top: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; }
 .missing summary { cursor: pointer; font-weight: 500; }
-.missing li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.missing li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .missing-actions { display: inline-flex; gap: 4px; align-items: center; flex-shrink: 0; }
+.missing-actions .missing-add { width: 76px; height: 32px; justify-content: center; }
+.missing-actions .missing-generate { width: 32px; height: 32px; padding: 0; justify-content: center; border-color: var(--line-strong); color: var(--muted); }
 
 .editor-col { position: sticky; top: 8px; align-self: start; max-height: calc(100vh - 16px); overflow: auto; min-width: 0; }
 .line-editor { margin: 0; padding: 14px 16px; display: grid; gap: 12px; }
