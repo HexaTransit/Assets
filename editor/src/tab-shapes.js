@@ -115,31 +115,38 @@ export function renderShapesTab(root, ctx) {
     if (!missing.length) return;
     missingBox.append(h('details', { class: 'missing' },
       h('summary', {}, `${missing.length} line(s) without a path`),
-      h('ul', { class: 'plain' }, missing.map(([id, name]) => h('li', {},
-        h('span', {}, `${name || '?'} `, h('code', {}, id)),
+      h('ul', { class: 'plain' }, missing.map(([id, name]) => {
+        const status = h('span', { class: 'missing-status', role: 'status', hidden: true });
+        const report = (text, error = false) => {
+          status.textContent = text;
+          status.hidden = !text;
+          status.classList.toggle('err', error);
+        };
+        return h('li', {},
+        h('span', { class: 'missing-line' }, `${name || '?'} `, h('code', {}, id), status),
         h('span', { class: 'missing-actions' },
           h('button', { type: 'button', class: 'small missing-add', title: 'Edit manually',
             onclick: () => { selected = id; activeSeg = 0; draw(); editorCard.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); } },
             icon('plus', 14), 'Add'),
           feeds.length ? h('button', { type: 'button', class: 'small ghost missing-generate', title: 'Generate from GTFS',
-              onclick: async (e) => { generateLinePath(e.currentTarget, id); } },
-            icon('download', 14)) : null))))));
+              onclick: async (e) => { generateLinePath(e.currentTarget, id, report); } },
+            icon('download', 14)) : null));
+      }))));
   };
 
-  const generateLinePath = async (btn, lineId) => {
+  const generateLinePath = async (btn, lineId, report) => {
     if (!feeds.length) return;
-    const say = (text) => { btn.textContent = text; btn.disabled = true; };
+    btn.disabled = true;
+    report('Generating…');
     try {
       const out = await generateSingleLinePath(lineId, feeds);
       const color = out.color || '';
       setLinePath(s.features, lineId, out.path, { mode: 'replace', tolerance: TOLERANCE_M, name: s.ids.get(lineId) || '', color });
       notify();
       draw();
-      say('✓ done');
-      setTimeout(() => { btn.textContent = 'Generate'; btn.disabled = false; }, 3000);
     } catch (e) {
-      say(e.message || 'failed');
-      setTimeout(() => { btn.textContent = 'Generate'; btn.disabled = false; }, 4000);
+      report(e.message || 'Generation failed', true);
+      btn.disabled = false;
     }
   };
 
@@ -213,7 +220,10 @@ export function renderShapesTab(root, ctx) {
     const paste = h('textarea', { rows: 3, class: 'wide mono', placeholder: 'Paste GeoJSON here', 'aria-label': 'GeoJSON for this line' });
     const file = h('input', { type: 'file', accept: '.geojson,.json,application/geo+json,application/json', hidden: true });
     let mode = 'replace';
-    const say = (text) => { const el = toolsHost.querySelector('[role=status]'); if (el) el.textContent = text; };
+    const say = (text, error = false) => {
+      const el = toolsHost.querySelector('[role=status]');
+      if (el) { el.textContent = text; el.classList.toggle('err', error); }
+    };
 
     const applyText = (text) => {
       let parsed;
@@ -242,7 +252,7 @@ export function renderShapesTab(root, ctx) {
           h('button', { type: 'button', onclick: () => pick('replace') }, icon('upload', 16), f ? 'Replace the path…' : 'Import a path…'),
           f ? h('button', { type: 'button', onclick: () => pick('append') }, icon('plus', 16), 'Add segments…') : null, file,
           feeds.length ? h('button', { type: 'button', class: 'primary small', title: 'Generate path from the GTFS feed',
-              onclick: async (e) => { generateLinePath(e.currentTarget, selected); } },
+              onclick: async (e) => { generateLinePath(e.currentTarget, selected, (text, error) => say(text, error)); } },
             icon('download', 16), 'Generate') : null),
         h('details', {}, h('summary', {}, 'or paste GeoJSON'),
           paste,
