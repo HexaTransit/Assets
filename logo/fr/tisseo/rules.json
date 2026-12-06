@@ -1,0 +1,8 @@
+{
+  "modeLogos": {
+    "TRAM": "brands/tram.png",
+    "SUBWAY": "brands/subway.png",
+    "BUS": "brands/bus.png",
+    "AERIAL_LIFT": "brands/ferry.png"
+  }
+}
