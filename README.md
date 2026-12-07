@@ -249,6 +249,7 @@ back to its generic behaviour. All fields are optional:
 | `missionCode` | Pattern of the mission codes published as destination (`"^[A-Z][A-Z0-9]{3}$"` for the RER): shown as a code next to the real destination. |
 | `trainCategories` | Categories of long-distance trains published as « <category> <number> » (`["ICE", "RJX"]`): a name like « RE 123 » is then a train number, not a line. Completes the list of `rules_global.json`. |
 | `copiedLines` | Line names under which the feed republishes trains of another feed (`["TER"]`): the app hides these copies when the original train is shown. |
+| `serviceBadges` | Coloured badge of the service type some feeds put in front of the destination (`"(快速 Rapid) 青梅"`, Japan): `{"match", "color", "textColor"?}`, where `match` is tried against the text between the parentheses and `color` is a hex colour (`"D32F2F"`). The first match wins: put the most specific first (« Rapid Express » before « Express »). Without a match the app shows a neutral outlined badge. |
 | `markerIcons` | Map marker icon of a stop served by some lines: `{"lines", "modes"?, "icon", "name"?}`, where `lines` matches the line name and `icon` is one of `bus`, `tram`, `metro`, `rer`, `train`, `ferry`, `cable`. `name` is what the network calls this kind of line (`"RER"`): the app shows it in front of the line name (« RER B ») instead of the generic mode (« Suburban train »). |
 
 `rules_global.json` (repository root) holds the rules that apply to every feed, whatever its network:
@@ -286,7 +287,7 @@ and opens the pull request for you. The usual checks (including the app conformi
   (`rules.json`), **Alerts** (`trafic.json`), **Shapes** (line paths) and **Review & submit** (pull request). Lines, Rules,
   Alerts and Shapes need a network picked in Browse; hover a column header or a field for its meaning.
 - Rules: one section per field of `rules.json` (`modeFixes`, `brands`, `modeLogos`, `missionCode`, `trainCategories`,
-  `copiedLines`, `markerIcons` with its optional `name`), each with its explanation (see *Network rules* above), and a box to
+  `copiedLines`, `serviceBadges`, `markerIcons` with its optional `name`), each with its explanation (see *Network rules* above), and a box to
   try a trip name against every pattern (each pattern shows ✓ matches / · no match / ✗ invalid as you type).
 - Rows you do not edit are written back unchanged, so the pull request only shows your changes.
 - Alerts: the line groups of `trafic.json` (what the service alerts screen lists): groups with their mode icon, title (with

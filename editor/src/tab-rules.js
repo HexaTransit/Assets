@@ -146,12 +146,25 @@ export function renderRulesTab(root) {
     h('label', {}, 'Only for modes', modeChecklist(it.modes, setModes(it, 'modes'))),
   ], { addLabel: 'Add a marker icon', empty: 'No marker icon: the app picks the icon from the mode.' });
 
+  const badges = listEditor('serviceBadges', () => ({ match: '', color: '757575' }), (it) => [
+    h('label', {}, 'Service type matches', rx({ value: it.match, onChange: (v) => { it.match = v; touch(); } })),
+    h('label', {}, 'Colour (hex)', h('input', {
+      type: 'text', value: it.color || '', placeholder: 'D32F2F', 'aria-label': 'Colour',
+      oninput: (e) => { it.color = e.target.value.trim(); touch(); },
+    })),
+    h('label', {}, 'Text colour (optional)', h('input', {
+      type: 'text', value: it.textColor || '', placeholder: 'FFFFFF', 'aria-label': 'Text colour',
+      oninput: (e) => { const v = e.target.value.trim(); if (v) it.textColor = v; else delete it.textColor; touch(); },
+    })),
+  ], { addLabel: 'Add a service badge', empty: 'No service badge: the service type is shown as a neutral outlined badge.' });
+
   const count = (key) => () => (rules[key] || []).length;
   const secs = [
     section('modeFixes', 'Mode fixes', 'The feed publishes the wrong mode (e.g. a TGV published as a regional train): give the trip name and the right mode. “Only if the feed says” restricts the fix to trips published with those modes; empty = any mode.', count('modeFixes'), modeFixes),
     section('brands', 'Brands', 'Commercial brands sharing one route (TGV INOUI, OUIGO…) become their own line, with their own pill and filter in the app. The first match wins: put the most specific first (use ↑ ↓). Without a logo, the brand name is shown as a pill. “Only for modes” limits the brand to those modes; empty = all.', count('brands'), brands),
     section('modeLogos', 'Logos by mode', 'Fallback logo of the routes that match no brand (e.g. the routes of a station), one per mode.', () => Object.keys(rules.modeLogos || {}).length, modeLogosBox),
     section('markerIcons', 'Marker icons', 'Map marker icon of a stop served by some lines (pattern on the line name, optional modes), and optionally what the network calls them (“RER”): the app then shows “RER B” instead of the generic mode.', count('markerIcons'), markers),
+    section('serviceBadges', 'Service badges', 'Coloured badge of the service type some feeds put in front of the destination, e.g. “(快速 Rapid) 青梅” (the text between the parentheses). The first match wins: put the most specific first (use ↑ ↓), e.g. “Rapid Express” before “Express”.', count('serviceBadges'), badges),
     section('missionCode', 'Mission code', 'Pattern of the mission codes some feeds publish as destination (RER-like, e.g. “NORA”): the app shows them as a code next to the real destination. Case-sensitive, unlike the other patterns. Leave empty if the feed has none.', () => (rules.missionCode ? 1 : 0), mission),
     section('trainCategories', 'Train categories', 'Categories of long-distance trains published as “<category> <number>” (comma-separated, 1 to 5 letters, e.g. ICE, RJX): “RE 123” is then a train number, not a line. Completes the list shared by all feeds (rules_global.json): only add what is missing there.', count('trainCategories'), categories),
     section('copiedLines', 'Copied lines', 'Line names under which this feed republishes trains that another feed already provides (comma-separated, e.g. TER): the app hides these copies when the original train is shown.', count('copiedLines'), copied),

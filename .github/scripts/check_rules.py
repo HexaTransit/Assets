@@ -29,11 +29,12 @@ MARKER_ICONS = {
 }
 
 FIELDS = {'modeFixes', 'brands', 'modeLogos', 'missionCode', 'copiedLines', 'markerIcons',
-          'trainCategories'}
+          'trainCategories', 'serviceBadges'}
 
 # Règles valables pour tous les flux (rules_global.json à la racine)
 GLOBAL_FIELDS = {'trainCategories'}
 CATEGORY = re.compile(r'^[A-Za-z]{1,5}$')
+HEX_COLOR = re.compile(r'^#?[0-9A-Fa-f]{6}$')
 
 
 def check_categories(errors, where, value):
@@ -126,6 +127,19 @@ def check_file(path, network_dir):
     copied = rules.get('copiedLines', [])
     if not isinstance(copied, list) or not all(isinstance(c, str) and c for c in copied):
         errors.append(f'{path}: copiedLines doit être une liste de noms de lignes')
+
+    for i, badge in enumerate(rules.get('serviceBadges', [])):
+        where = f'{path}: serviceBadges[{i}]'
+        if not isinstance(badge, dict):
+            errors.append(f'{where}: objet attendu')
+            continue
+        check_regex(errors, f'{where}.match', badge.get('match'))
+        for key in ('color', 'textColor'):
+            value = badge.get(key)
+            if key == 'color' and value is None:
+                errors.append(f'{where}.color: couleur hexadécimale attendue (« D32F2F »)')
+            elif value is not None and not (isinstance(value, str) and HEX_COLOR.match(value)):
+                errors.append(f'{where}.{key}: couleur hexadécimale attendue (« D32F2F »)')
 
     for i, marker in enumerate(rules.get('markerIcons', [])):
         where = f'{path}: markerIcons[{i}]'

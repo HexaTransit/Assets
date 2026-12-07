@@ -9,7 +9,7 @@ export const MODES = [
   'CABLE_CAR',
 ];
 export const MARKER_ICONS = ['bus', 'tram', 'metro', 'rer', 'train', 'ferry', 'cable'];
-export const RULE_FIELDS = ['modeFixes', 'brands', 'modeLogos', 'missionCode', 'copiedLines', 'markerIcons', 'trainCategories'];
+export const RULE_FIELDS = ['modeFixes', 'brands', 'modeLogos', 'missionCode', 'copiedLines', 'markerIcons', 'trainCategories', 'serviceBadges'];
 
 export const FOLDER_RE = /^[a-z0-9][a-z0-9-]*$/;
 export const IMAGE_PATH_RE = /^([A-Za-z0-9][A-Za-z0-9_-]*\/)*[A-Za-z0-9][A-Za-z0-9._-]*\.(png|jpe?g|webp)$/;
@@ -93,6 +93,13 @@ export function validateRules(rules, networkDir, hasFile) {
       && !(Array.isArray(rules.trainCategories) && rules.trainCategories.every((c) => /^[A-Za-z]{1,5}$/.test(c)))) {
     errors.push('trainCategories: list of train categories expected (1 to 5 letters, e.g. "ICE")');
   }
+  (rules.serviceBadges || []).forEach((b, i) => {
+    const w = `serviceBadges[${i}]`;
+    const r = compileRegex(b.match);
+    if (r.error) errors.push(`${w}.match: ${r.error}`);
+    if (typeof b.color !== 'string' || !/^#?[0-9A-Fa-f]{6}$/.test(b.color)) errors.push(`${w}.color: hex colour expected ("D32F2F")`);
+    if (b.textColor !== undefined && !(typeof b.textColor === 'string' && /^#?[0-9A-Fa-f]{6}$/.test(b.textColor))) errors.push(`${w}.textColor: hex colour expected ("FFFFFF")`);
+  });
   (rules.markerIcons || []).forEach((m, i) => {
     const w = `markerIcons[${i}]`;
     const r = compileRegex(m.lines);
