@@ -9,7 +9,7 @@ export const MODES = [
   'CABLE_CAR',
 ];
 export const MARKER_ICONS = ['bus', 'tram', 'metro', 'rer', 'train', 'ferry', 'cable'];
-export const RULE_FIELDS = ['modeFixes', 'brands', 'modeLogos', 'missionCode', 'copiedLines', 'markerIcons', 'trainCategories', 'serviceBadges'];
+export const RULE_FIELDS = ['modeFixes', 'brands', 'modeLogos', 'missionCode', 'copiedLines', 'markerIcons', 'trainCategories', 'serviceBadges', 'operators'];
 
 export const FOLDER_RE = /^[a-z0-9][a-z0-9-]*$/;
 export const IMAGE_PATH_RE = /^([A-Za-z0-9][A-Za-z0-9_-]*\/)*[A-Za-z0-9][A-Za-z0-9._-]*\.(png|jpe?g|webp)$/;
@@ -72,6 +72,13 @@ export function validateRules(rules, networkDir, hasFile) {
     names.add(brand.name);
     checkModes(errors, `${w}.modes`, brand.modes);
     if ('logo' in brand) checkLogo(errors, `${w}.logo`, brand.logo, networkDir, hasFile);
+  });
+  (rules.operators || []).forEach((o, i) => {
+    const w = `operators[${i}]`;
+    const r = compileRegex(o.match);
+    if (r.error) errors.push(`${w}.match: ${r.error}`);
+    if (typeof o.name !== 'string' || !o.name.trim()) errors.push(`${w}.name: operator name expected`);
+    checkLogo(errors, `${w}.logo`, o.logo, networkDir, hasFile);
   });
   const modeLogos = rules.modeLogos || {};
   if (typeof modeLogos !== 'object' || Array.isArray(modeLogos)) errors.push('modeLogos: must map a mode to a logo');

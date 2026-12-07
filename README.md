@@ -245,6 +245,7 @@ back to its generic behaviour. All fields are optional:
 |---|---|
 | `modeFixes` | Wrong modes in the feed: `{"match", "mode", "fromModes"?}`. A trip whose name (`displayName`, else the line name) matches `match` gets `mode`, only when its mode is in `fromModes` if given. |
 | `brands` | Commercial brands of trains sharing one route: `{"match", "name", "logo"?, "modes"?}`. A trip whose name matches becomes the line `name` (one line, one pill and one filter per brand), shown with `logo` if given, else as a pill with its name. `modes` limits the brand to these modes. The first match wins: put the most specific first. |
+| `operators` | Logo of the company running some lines, shown next to the line: `{"match", "name", "logo"}`, where `match` is tried against the `route_id` of the GTFS, without the feed (`"^Tokyu\\."`). The first match wins. |
 | `modeLogos` | Logo of the routes without a brand (no name, e.g. the routes of a station), by mode: `{"HIGHSPEED_RAIL": "brands/tgv.png"}`. |
 | `missionCode` | Pattern of the mission codes published as destination (`"^[A-Z][A-Z0-9]{3}$"` for the RER): shown as a code next to the real destination. |
 | `trainCategories` | Categories of long-distance trains published as « <category> <number> » (`["ICE", "RJX"]`): a name like « RE 123 » is then a train number, not a line. Completes the list of `rules_global.json`. |
@@ -287,7 +288,7 @@ and opens the pull request for you. The usual checks (including the app conformi
   (`rules.json`), **Alerts** (`trafic.json`), **Shapes** (line paths) and **Review & submit** (pull request). Lines, Rules,
   Alerts and Shapes need a network picked in Browse; hover a column header or a field for its meaning.
 - Rules: one section per field of `rules.json` (`modeFixes`, `brands`, `modeLogos`, `missionCode`, `trainCategories`,
-  `copiedLines`, `serviceBadges`, `markerIcons` with its optional `name`), each with its explanation (see *Network rules* above), and a box to
+  `copiedLines`, `serviceBadges`, `operators`, `markerIcons` with its optional `name`), each with its explanation (see *Network rules* above), and a box to
   try a trip name against every pattern (each pattern shows ✓ matches / · no match / ✗ invalid as you type).
 - Rows you do not edit are written back unchanged, so the pull request only shows your changes.
 - Alerts: the line groups of `trafic.json` (what the service alerts screen lists): groups with their mode icon, title (with

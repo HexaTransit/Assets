@@ -158,10 +158,21 @@ export function renderRulesTab(root) {
     })),
   ], { addLabel: 'Add a service badge', empty: 'No service badge: the service type is shown as a neutral outlined badge.' });
 
+  const operators = listEditor('operators', () => ({ match: '', name: '', logo: '' }), (it) => [
+    h('label', {}, 'Route id matches', rx({ value: it.match, placeholder: '^Tokyu\\.', onChange: (v) => { it.match = v; touch(); } })),
+    h('label', {}, 'Operator name', h('input', { type: 'text', value: it.name, oninput: set(it, 'name') })),
+    h('label', {}, 'Logo', logoField({
+      value: it.logo,
+      onChange: (v) => { it.logo = v || ''; touch(); },
+      suggest: (ext) => defaultLogoName('operators', it.name, ext),
+    })),
+  ], { addLabel: 'Add an operator', empty: 'No operator logo.' });
+
   const count = (key) => () => (rules[key] || []).length;
   const secs = [
     section('modeFixes', 'Mode fixes', 'The feed publishes the wrong mode (e.g. a TGV published as a regional train): give the trip name and the right mode. “Only if the feed says” restricts the fix to trips published with those modes; empty = any mode.', count('modeFixes'), modeFixes),
     section('brands', 'Brands', 'Commercial brands sharing one route (TGV INOUI, OUIGO…) become their own line, with their own pill and filter in the app. The first match wins: put the most specific first (use ↑ ↓). Without a logo, the brand name is shown as a pill. “Only for modes” limits the brand to those modes; empty = all.', count('brands'), brands),
+    section('operators', 'Operators', 'Logo of the company running some lines, shown next to the line. The pattern is tried against the route_id of the GTFS (without the feed), e.g. “^Tokyu\\.”. The first match wins.', count('operators'), operators),
     section('modeLogos', 'Logos by mode', 'Fallback logo of the routes that match no brand (e.g. the routes of a station), one per mode.', () => Object.keys(rules.modeLogos || {}).length, modeLogosBox),
     section('markerIcons', 'Marker icons', 'Map marker icon of a stop served by some lines (pattern on the line name, optional modes), and optionally what the network calls them (“RER”): the app then shows “RER B” instead of the generic mode.', count('markerIcons'), markers),
     section('serviceBadges', 'Service badges', 'Coloured badge of the service type some feeds put in front of the destination, e.g. “(快速 Rapid) 青梅” (the text between the parentheses). The first match wins: put the most specific first (use ↑ ↓), e.g. “Rapid Express” before “Express”.', count('serviceBadges'), badges),

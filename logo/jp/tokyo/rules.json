@@ -1,4 +1,10 @@
 {
+  "operators": [
+    {"match": "^TokyoMetro\\.", "name": "Tokyo Metro", "logo": "operators/tokyometro.png"},
+    {"match": "^Toei\\.", "name": "Toei", "logo": "operators/toei.png"},
+    {"match": "^JR-East\\.", "name": "JR East", "logo": "operators/jreast.png"},
+    {"match": "^Tokyu\\.", "name": "Tokyu", "logo": "operators/tokyu.png"}
+  ],
   "serviceBadges": [
     {"match": "通勤急行|Commuter Express", "color": "FFCC00", "textColor": "000000"},
     {"match": "通勤準急|通勤快速|準急|Commuter Semi Express|Commuter Rapid|Semi Express", "color": "00CC66", "textColor": "000000"},

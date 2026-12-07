@@ -29,6 +29,13 @@ function complete_rules(array $rules, array $network): array
             }
         }
     }
+    if (isset($rules['operators']) && is_array($rules['operators'])) {
+        foreach ($rules['operators'] as $i => $operator) {
+            if (is_array($operator) && isset($operator['logo'])) {
+                $rules['operators'][$i]['logo'] = asset_url($operator['logo'], $url);
+            }
+        }
+    }
     if (isset($rules['modeLogos']) && is_array($rules['modeLogos'])) {
         foreach ($rules['modeLogos'] as $mode => $logo) {
             $rules['modeLogos'][$mode] = asset_url($logo, $url);

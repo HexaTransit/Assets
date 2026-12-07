@@ -29,7 +29,7 @@ MARKER_ICONS = {
 }
 
 FIELDS = {'modeFixes', 'brands', 'modeLogos', 'missionCode', 'copiedLines', 'markerIcons',
-          'trainCategories', 'serviceBadges'}
+          'trainCategories', 'serviceBadges', 'operators'}
 
 # Règles valables pour tous les flux (rules_global.json à la racine)
 GLOBAL_FIELDS = {'trainCategories'}
@@ -109,6 +109,17 @@ def check_file(path, network_dir):
         check_modes(errors, f'{where}.modes', brand.get('modes'))
         if 'logo' in brand:
             check_logo(errors, f'{where}.logo', brand['logo'], network_dir)
+
+    for i, operator in enumerate(rules.get('operators', [])):
+        where = f'{path}: operators[{i}]'
+        if not isinstance(operator, dict):
+            errors.append(f'{where}: objet attendu')
+            continue
+        check_regex(errors, f'{where}.match', operator.get('match'))
+        name = operator.get('name')
+        if not isinstance(name, str) or not name.strip():
+            errors.append(f'{where}.name: nom de l\'opérateur attendu')
+        check_logo(errors, f'{where}.logo', operator.get('logo'), network_dir)
 
     mode_logos = rules.get('modeLogos', {})
     if not isinstance(mode_logos, dict):
