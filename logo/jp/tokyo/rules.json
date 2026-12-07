@@ -1,13 +1,9 @@
 {
   "serviceBadges": [
-    {"match": "快速急行|Rapid Express", "color": "AD1457"},
-    {"match": "通勤準急|Commuter Semi Express", "color": "00796B"},
-    {"match": "通勤急行|Commuter Express", "color": "00838F"},
-    {"match": "準急|Semi Express", "color": "2E7D32"},
-    {"match": "区間急行|Section Express", "color": "EF6C00"},
-    {"match": "急行|Express", "color": "D32F2F"},
-    {"match": "特急|Limited Express", "color": "6A1B9A"},
-    {"match": "快速|Rapid", "color": "1565C0"},
-    {"match": "普通|各駅停車|Local", "color": "757575"}
+    {"match": "通勤急行|Commuter Express", "color": "FFCC00", "textColor": "000000"},
+    {"match": "通勤準急|通勤快速|準急|Commuter Semi Express|Commuter Rapid|Semi Express", "color": "00CC66", "textColor": "000000"},
+    {"match": "特急|Limited Express", "color": "DD3C00", "textColor": "FFFFFF"},
+    {"match": "快速急行|区間急行|急行|快速|Rapid Express|Section Express|Express|Rapid", "color": "FF0000", "textColor": "FFFFFF"},
+    {"match": "普通|各駅停車|Local", "color": "18469D", "textColor": "FFFFFF"}
   ]
 }
