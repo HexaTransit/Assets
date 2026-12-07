@@ -33,6 +33,15 @@ jp-tokyo;JR-East.Musashino;JM;train/JM.png;RAIL;0;0
 jp-tokyo;JR-East.Nambu;JN;train/JN.png;RAIL;0;0
 jp-tokyo;JR-East.Yokohama;JH;train/JH.png;RAIL;0;0
 jp-tokyo;JR-East.NaritaExpress;N'EX;train/NEX.png;RAIL;0;0
+jp-tokyo;Tokyu.DenEnToshi;DT;train/DT.png;RAIL;0;0
+jp-tokyo;Tokyu.Toyoko;TY;train/TY.png;RAIL;0;0
+jp-tokyo;Tokyu.Meguro;MG;train/MG.png;RAIL;0;0
+jp-tokyo;Tokyu.Oimachi;OM;train/OM.png;RAIL;0;0
+jp-tokyo;Tokyu.Ikegami;IK;train/IK.png;RAIL;0;0
+jp-tokyo;Tokyu.TokyuTamagawa;TM;train/TM.png;RAIL;0;0
+jp-tokyo;Tokyu.Setagaya;SG;tram/SG.png;TRAM;0;0
+jp-tokyo;Tokyu.Kodomonokuni;KD;train/KD.png;RAIL;0;0
+jp-tokyo;Tokyu.TokyuShinYokohama;SH;train/SH.png;RAIL;0;0
 jp-tokyo;TWR.Rinkai;R;train/R.png;RAIL;0;0
 jp-tokyo;MIR.TsukubaExpress;TX;train/TX.png;RAIL;0;0
 jp-tokyo;Yurikamome.Yurikamome;U;metro/U.png;SUBWAY;0;0

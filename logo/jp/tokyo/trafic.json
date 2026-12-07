@@ -199,6 +199,62 @@
             {
                 "transportLogo": "assets/icons/transportMode/train_white.png",
                 "title": {
+                    "fr": "Tōkyū",
+                    "en": "Tokyu",
+                    "ja": "東急"
+                },
+                "logo": "operators/tokyu.png"
+            },
+            {
+                "lineId": "Tokyu.DenEnToshi",
+                "lineName": "Tokyu Den-en-toshi Line",
+                "lineLogo": "train/DT.png"
+            },
+            {
+                "lineId": "Tokyu.Toyoko",
+                "lineName": "Tokyu Tōyoko Line",
+                "lineLogo": "train/TY.png"
+            },
+            {
+                "lineId": "Tokyu.Meguro",
+                "lineName": "Tokyu Meguro Line",
+                "lineLogo": "train/MG.png"
+            },
+            {
+                "lineId": "Tokyu.Oimachi",
+                "lineName": "Tokyu Ōimachi Line",
+                "lineLogo": "train/OM.png"
+            },
+            {
+                "lineId": "Tokyu.Ikegami",
+                "lineName": "Tokyu Ikegami Line",
+                "lineLogo": "train/IK.png"
+            },
+            {
+                "lineId": "Tokyu.TokyuTamagawa",
+                "lineName": "Tokyu Tamagawa Line",
+                "lineLogo": "train/TM.png"
+            },
+            {
+                "lineId": "Tokyu.Setagaya",
+                "lineName": "Tokyu Setagaya Line",
+                "lineLogo": "tram/SG.png"
+            },
+            {
+                "lineId": "Tokyu.Kodomonokuni",
+                "lineName": "Tokyu Kodomonokuni Line",
+                "lineLogo": "train/KD.png"
+            },
+            {
+                "lineId": "Tokyu.TokyuShinYokohama",
+                "lineName": "Tokyu Shin-Yokohama Line",
+                "lineLogo": "train/SH.png"
+            }
+        ],
+        [
+            {
+                "transportLogo": "assets/icons/transportMode/train_white.png",
+                "title": {
                     "fr": "Autres lignes",
                     "en": "Other lines",
                     "ja": "その他の路線"
