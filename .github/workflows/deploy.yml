@@ -5,6 +5,9 @@ on:
     branches: ["*"]
   pull_request:
     branches: ["*"]
+  # Le 1er du mois : republie avec la liste des villes à jour
+  schedule:
+    - cron: "0 3 1 * *"
 
 permissions:
   contents: read
@@ -58,7 +61,7 @@ jobs:
         run: python .github/scripts/check_transitous_routes.py --suggest
 
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: [checks, gtfs-check]
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -91,6 +94,11 @@ jobs:
         run: |
           pip install --quiet Pillow
           python .github/scripts/build_images.py --cache .cache/images
+
+      # GeoNames indisponible : la copie du dépôt est publiée
+      - name: Refresh cities list (cities.csv)
+        continue-on-error: true
+        run: python .github/scripts/build_cities.py
 
       - name: Copy files to server
         run: |
